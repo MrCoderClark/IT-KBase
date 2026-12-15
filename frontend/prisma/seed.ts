@@ -1314,7 +1314,306 @@ async function main() {
     console.log("  ✅ sample notifications for Joe Clark");
   }
 
+  // -------------------------------------------------------------------------
+  // Snippets + collections (spec: snippets v1)
+  // -------------------------------------------------------------------------
+  await seedSnippets(userMap);
+
   console.log("🌱 Seed complete.");
+}
+
+// ---------------------------------------------------------------------------
+// Snippets seed
+// ---------------------------------------------------------------------------
+
+type SeedSnippet = {
+  slug: string;
+  title: string;
+  description: string;
+  notes?: string;
+  visibility: "private" | "library" | "public";
+  authorEmail: string;
+  collectionSlug?: string;
+  tagSlugs: string[];
+  files: { name: string; language: string; content: string }[];
+};
+
+const SNIPPET_COLLECTIONS: {
+  slug: string;
+  name: string;
+  description: string;
+  color: string;
+  ownerEmail: string;
+}[] = [
+  {
+    slug: "powershell-cmdlets",
+    name: "PowerShell Cmdlets",
+    description: "One-liners for everyday Windows admin work.",
+    color: "#1E3A8A",
+    ownerEmail: "joe.clark@techbase.local",
+  },
+  {
+    slug: "linux-break-glass",
+    name: "Linux Break-Glass",
+    description: "Commands kept on hand for emergencies — root recovery, log triage.",
+    color: "#111827",
+    ownerEmail: "joe.clark@techbase.local",
+  },
+  {
+    slug: "m365-exchange",
+    name: "M365 & Exchange",
+    description: "Mailbox fixes, Entra ID checks, and license cleanups.",
+    color: "#0E7490",
+    ownerEmail: "joe.clark@techbase.local",
+  },
+];
+
+const SNIPPETS: SeedSnippet[] = [
+  {
+    slug: "list-local-administrators",
+    title: "List members of the local Administrators group",
+    description: "Quick audit — who actually has local admin on this machine right now?",
+    visibility: "library",
+    authorEmail: "joe.clark@techbase.local",
+    collectionSlug: "powershell-cmdlets",
+    tagSlugs: ["local-admin", "windows-11"],
+    files: [
+      {
+        name: "list-admins.ps1",
+        language: "powershell",
+        content:
+          "Get-LocalGroupMember -Group 'Administrators' |\n" +
+          "  Select-Object Name, ObjectClass, PrincipalSource |\n" +
+          "  Format-Table -AutoSize",
+      },
+    ],
+    notes:
+      "Runs on Windows 10/11 and Server 2019+. Requires an elevated PowerShell session.",
+  },
+  {
+    slug: "find-locked-ad-accounts",
+    title: "Find locked-out AD accounts in the last 24h",
+    description:
+      "Lists every locked account on the current domain controller that got locked out in the last day.",
+    visibility: "library",
+    authorEmail: "joe.clark@techbase.local",
+    collectionSlug: "powershell-cmdlets",
+    tagSlugs: ["active-directory", "troubleshooting", "password"],
+    files: [
+      {
+        name: "locked-accounts.ps1",
+        language: "powershell",
+        content:
+          "Import-Module ActiveDirectory\n\n" +
+          "Search-ADAccount -LockedOut -UsersOnly |\n" +
+          "  Where-Object { $_.LockoutTime -ge (Get-Date).AddDays(-1) } |\n" +
+          "  Select-Object SamAccountName, Name, LockoutTime, LastLogonDate |\n" +
+          "  Sort-Object LockoutTime -Descending |\n" +
+          "  Format-Table -AutoSize",
+      },
+    ],
+    notes:
+      "Needs the RSAT ActiveDirectory module. Unlock with `Unlock-ADAccount -Identity <sam>` once you have context.",
+  },
+  {
+    slug: "clear-dns-and-arp",
+    title: "Flush DNS and ARP on Windows",
+    description: "Standard first-response combo when a workstation can't reach a service that everyone else can.",
+    visibility: "library",
+    authorEmail: "sarah.kim@techbase.local",
+    collectionSlug: "powershell-cmdlets",
+    tagSlugs: ["dns", "troubleshooting", "windows-11"],
+    files: [
+      {
+        name: "flush-dns.ps1",
+        language: "powershell",
+        content:
+          "ipconfig /flushdns\n" +
+          "ipconfig /registerdns\n" +
+          "arp -d *\n" +
+          "nbtstat -R",
+      },
+    ],
+    notes: "Open PowerShell as Administrator. Combine with a `Restart-NetAdapter` if the NIC is suspect.",
+  },
+  {
+    slug: "break-glass-root-password-reset",
+    title: "Reset root password from single-user mode",
+    description:
+      "Rescue procedure for a Linux host where root shell is reachable only by rebooting into recovery.",
+    visibility: "library",
+    authorEmail: "raj.patel@techbase.local",
+    collectionSlug: "linux-break-glass",
+    tagSlugs: ["sudo", "troubleshooting", "security"],
+    files: [
+      {
+        name: "recovery-steps.sh",
+        language: "bash",
+        content:
+          "# At the GRUB menu, edit the kernel line (press 'e'):\n" +
+          "# Append the following to the linux line, then Ctrl+X:\n" +
+          "rd.break enforcing=0\n\n" +
+          "# Once at the emergency shell:\n" +
+          "mount -o remount,rw /sysroot\n" +
+          "chroot /sysroot\n" +
+          "passwd root\n" +
+          "touch /.autorelabel\n" +
+          "exit\n" +
+          "exit",
+      },
+    ],
+    notes:
+      "RHEL 7/8/9. SELinux relabel on first boot can take a few minutes — don't power-cycle it.",
+  },
+  {
+    slug: "journald-recent-failures",
+    title: "Show the last hour of failed service starts (systemd)",
+    description: "Filters journald for the units that failed since one hour ago.",
+    visibility: "library",
+    authorEmail: "raj.patel@techbase.local",
+    collectionSlug: "linux-break-glass",
+    tagSlugs: ["troubleshooting"],
+    files: [
+      {
+        name: "failed-units.sh",
+        language: "bash",
+        content:
+          "journalctl --since='1 hour ago' -p err -b |\n" +
+          "  grep -E 'Failed to start|FAILED|systemd\\[1\\]' |\n" +
+          "  sort -u",
+      },
+    ],
+  },
+  {
+    slug: "find-oversized-mailboxes",
+    title: "Find the top 25 largest mailboxes in Exchange Online",
+    description:
+      "Useful before an archive push or when a licence cleanup is on the roadmap.",
+    visibility: "library",
+    authorEmail: "joe.clark@techbase.local",
+    collectionSlug: "m365-exchange",
+    tagSlugs: ["exchange-online", "m365"],
+    files: [
+      {
+        name: "largest-mailboxes.ps1",
+        language: "powershell",
+        content:
+          "Connect-ExchangeOnline\n\n" +
+          "Get-Mailbox -ResultSize Unlimited |\n" +
+          "  Get-MailboxStatistics |\n" +
+          "  Select-Object DisplayName,\n" +
+          "    @{Name='GB'; Expression={[math]::Round($_.TotalItemSize.Value.ToBytes() / 1GB, 2)}},\n" +
+          "    ItemCount, LastLogonTime |\n" +
+          "  Sort-Object GB -Descending |\n" +
+          "  Select-Object -First 25 |\n" +
+          "  Format-Table -AutoSize",
+      },
+    ],
+    notes:
+      "Requires the ExchangeOnlineManagement module and an account with View-Only Recipients.",
+  },
+  {
+    slug: "regex-match-ipv4",
+    title: "Regex: match an IPv4 address (anchored)",
+    description:
+      "Reusable pattern for log scrapers and intake forms. Rejects 999.999.999.999.",
+    visibility: "public",
+    authorEmail: "marcus.rivera@techbase.local",
+    tagSlugs: ["security"],
+    files: [
+      {
+        name: "ipv4.regex",
+        language: "regex",
+        content:
+          "^(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$",
+      },
+      {
+        name: "example.ps1",
+        language: "powershell",
+        content:
+          "'10.0.12.45' -match '^(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(?:\\.(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)){3}$'",
+      },
+    ],
+    notes:
+      "Use character classes rather than `\\d{1,3}` — the strict form is only 20% longer and rejects 256+.",
+  },
+  {
+    slug: "notes-outage-checklist",
+    title: "Outage first-response checklist",
+    description: "Running notes I follow while the pager is going off.",
+    visibility: "private",
+    authorEmail: "joe.clark@techbase.local",
+    tagSlugs: ["troubleshooting"],
+    files: [],
+    notes:
+      "1. Ack the page. Say out loud what's broken.\n" +
+      "2. Start a timeline doc — timestamps, decisions, commands.\n" +
+      "3. Page the on-call buddy before you start making changes.\n" +
+      "4. If you've been in it 20 minutes without progress, roll back.\n" +
+      "5. Post-incident: write the one-pager within 24h, even if it's rough.",
+  },
+];
+
+async function seedSnippets(userMap: Map<string, string>) {
+  // Clean any existing snippet rows first so re-seeding is idempotent.
+  await prisma.snippetTag.deleteMany({});
+  await prisma.snippetFile.deleteMany({});
+  await prisma.snippet.deleteMany({});
+  await prisma.collection.deleteMany({});
+
+  const collectionBySlug = new Map<string, string>();
+  for (const c of SNIPPET_COLLECTIONS) {
+    const ownerId = userMap.get(c.ownerEmail);
+    if (!ownerId) continue;
+    const row = await prisma.collection.create({
+      data: {
+        slug: c.slug,
+        name: c.name,
+        description: c.description,
+        color: c.color,
+        ownerId,
+      },
+    });
+    collectionBySlug.set(c.slug, row.id);
+  }
+  console.log(`  ✅ ${collectionBySlug.size} snippet collections`);
+
+  let count = 0;
+  for (const s of SNIPPETS) {
+    const authorId = userMap.get(s.authorEmail);
+    if (!authorId) continue;
+    const tagRows = await prisma.tag.findMany({
+      where: { slug: { in: s.tagSlugs } },
+      select: { id: true },
+    });
+    const collectionId = s.collectionSlug
+      ? collectionBySlug.get(s.collectionSlug) ?? null
+      : null;
+    await prisma.snippet.create({
+      data: {
+        slug: s.slug,
+        title: s.title,
+        description: s.description,
+        notes: s.notes ?? null,
+        visibility: s.visibility,
+        authorId,
+        collectionId,
+        files: {
+          create: s.files.map((f, order) => ({
+            name: f.name,
+            language: f.language,
+            content: f.content,
+            order,
+          })),
+        },
+        tags: {
+          create: tagRows.map((t) => ({ tagId: t.id })),
+        },
+      },
+    });
+    count += 1;
+  }
+  console.log(`  ✅ ${count} snippets`);
 }
 
 main()

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ChartColumn,
+  Code2,
   FileText,
   FolderClosed,
   History,
@@ -40,6 +41,8 @@ const NAV = [
   { href: "/kb/drafts", label: "My Drafts", icon: BookOpen },
   { href: "/kb/recent", label: "Recently Updated", icon: BookOpen },
   { href: "/kb/shared", label: "Shared With Me", icon: BookOpen },
+  { href: "/snippets", label: "All Snippets", icon: Code2 },
+  { href: "/collections", label: "Collections", icon: FolderClosed },
   { href: "/categories", label: "Categories", icon: FolderClosed },
   { href: "/tags", label: "Tags", icon: Tag },
 ] as const;
@@ -131,6 +134,9 @@ export function CommandPaletteDialog({
     { id: "assistant", label: "Ask AI assistant", icon: Sparkles, run: () => go("/assistant") },
     can(role, "article.create")
       ? { id: "create", label: "Create article", icon: Plus, run: () => go("/create") }
+      : null,
+    can(role, "article.create")
+      ? { id: "snippet", label: "Create snippet", icon: Code2, run: () => go("/snippets/new") }
       : null,
     can(role, "article.create")
       ? { id: "import", label: "Import from file", icon: Upload, run: () => go("/import") }

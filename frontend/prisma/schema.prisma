@@ -118,6 +118,14 @@ enum SourceKind {
   @@schema("public")
 }
 
+enum SnippetVisibility {
+  private
+  library
+  public
+
+  @@schema("public")
+}
+
 enum JobStatus {
   queued
   parsing
@@ -159,6 +167,8 @@ model User {
   feedback      Feedback[]
   notes         ArticleNote[]    @relation("NoteAuthor")
   notifications Notification[]
+  snippets      Snippet[]        @relation("SnippetAuthor")
+  collections   Collection[]     @relation("CollectionOwner")
 
   @@schema("public")
 }
@@ -174,10 +184,11 @@ model Category {
 }
 
 model Tag {
-  id       String       @id @default(cuid())
-  name     String       @unique
-  slug     String       @unique
+  id       String        @id @default(cuid())
+  name     String        @unique
+  slug     String        @unique
   articles ArticleTag[]
+  snippets SnippetTag[]
 
   @@schema("public")
 }
@@ -510,6 +521,86 @@ model Integration {
 
   @@index([enabled, notifyOnPublish])
   @@map("integration")
+  @@schema("public")
+}
+
+// ---------------------------------------------------------------------------
+// Snippets (code + notes) — spec: 21-snippets.md (TBD)
+// A lighter content kind than Article: no sections, no publish workflow,
+// no version history in v1. Multi-file like snipit.io.
+// ---------------------------------------------------------------------------
+
+/// Per-user folder for organizing snippets. A snippet may belong to 0 or 1
+/// collection. Collections are private to their owner.
+model Collection {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  name        String
+  description String?
+  color       String?
+  ownerId     String
+  owner       User      @relation("CollectionOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  snippets    Snippet[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([ownerId, updatedAt])
+  @@schema("public")
+}
+
+model Snippet {
+  id          String            @id @default(cuid())
+  slug        String            @unique
+  title       String
+  description String?
+  /// Optional markdown notes. A snippet may be pure notes (no files) or pure code.
+  notes       String?
+  visibility  SnippetVisibility @default(private)
+
+  collectionId String?
+  collection   Collection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+
+  authorId String
+  author   User   @relation("SnippetAuthor", fields: [authorId], references: [id])
+
+  files SnippetFile[]
+  tags  SnippetTag[]
+
+  views     Int @default(0)
+  favorites Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  searchVector Unsupported("tsvector")?
+
+  @@index([authorId, updatedAt])
+  @@index([collectionId, updatedAt])
+  @@index([visibility, updatedAt])
+  @@schema("public")
+}
+
+model SnippetFile {
+  id        String  @id @default(cuid())
+  snippetId String
+  snippet   Snippet @relation(fields: [snippetId], references: [id], onDelete: Cascade)
+  name      String
+  language  String  @default("text")
+  content   String
+  order     Int     @default(0)
+
+  @@index([snippetId, order])
+  @@schema("public")
+}
+
+model SnippetTag {
+  snippetId String
+  tagId     String
+  snippet   Snippet @relation(fields: [snippetId], references: [id], onDelete: Cascade)
+  tag       Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([snippetId, tagId])
+  @@index([tagId])
   @@schema("public")
 }
 

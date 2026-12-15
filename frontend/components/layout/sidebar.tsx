@@ -7,6 +7,7 @@ import {
   BookOpen,
   ChartColumn,
   ChevronDown,
+  Code2,
   FolderClosed,
   House,
   Plus,
@@ -31,6 +32,8 @@ export type KbNavCounts = {
   shared: number;
   recent: number;
 };
+
+export type SnippetsNavCount = number;
 
 type NavChild = {
   href: string;
@@ -57,16 +60,29 @@ function kbChildren(counts?: KbNavCounts): NavChild[] {
   ];
 }
 
+function snippetChildren(count?: SnippetsNavCount): NavChild[] {
+  return [
+    { href: "/snippets", label: "All Snippets", count },
+    { href: "/snippets/new", label: "New Snippet" },
+    { href: "/collections", label: "Collections" },
+  ];
+}
+
 const PRIMARY: NavItem[] = [
   { href: "/", label: "Home", icon: House },
   {
     label: "Knowledge Base",
     icon: BookOpen,
   },
+  {
+    label: "Snippets",
+    icon: Code2,
+    badge: "new",
+  },
   { href: "/create", label: "Create Article", icon: Plus },
   { href: "/categories", label: "Categories", icon: FolderClosed },
   { href: "/tags", label: "Tags", icon: Tag },
-  { href: "/assistant", label: "AI Assistant", icon: Sparkles, badge: "new" },
+  { href: "/assistant", label: "AI Assistant", icon: Sparkles },
   { href: "/import", label: "Import from File", icon: Upload },
   { href: "/analytics", label: "Analytics", icon: ChartColumn },
 ];
@@ -87,16 +103,25 @@ function isActive(pathname: string, href?: string) {
     if (KB_LIST_ROUTES.has(pathname)) return false;
     return pathname.startsWith("/kb/");
   }
+  if (href === "/snippets") {
+    // All Snippets is active for /snippets, /snippets?filters, and /snippets/[slug]
+    // but not for /snippets/new (handled by its own child row).
+    if (pathname === "/snippets") return true;
+    if (pathname.startsWith("/snippets/new")) return false;
+    return pathname.startsWith("/snippets/");
+  }
   return pathname === href || pathname.startsWith(href + "/");
 }
 
 export function Sidebar({
   counts,
+  snippetsCount,
   role,
   logoUrl,
   articleTree,
 }: {
   counts?: KbNavCounts;
+  snippetsCount?: SnippetsNavCount;
   role?: Role;
   logoUrl?: string | null;
   articleTree?: ArticleTreeNode[];
@@ -109,7 +134,11 @@ export function Sidebar({
     if (item.href === "/create" || item.href === "/import") return canCreate;
     if (item.href === "/analytics") return showAnalytics;
     return true;
-  }).map((item) => (item.label === "Knowledge Base" ? { ...item, children: kbChildren(counts) } : item));
+  }).map((item) => {
+    if (item.label === "Knowledge Base") return { ...item, children: kbChildren(counts) };
+    if (item.label === "Snippets") return { ...item, children: snippetChildren(snippetsCount) };
+    return item;
+  });
   const showAdmin = role ? can(role, "admin.manage") : false;
   const canMovePages = role ? can(role, "article.publish") : false;
 

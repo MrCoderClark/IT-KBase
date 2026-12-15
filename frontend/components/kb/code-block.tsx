@@ -11,10 +11,13 @@ export function CodeBlock({
   code,
   language,
   className,
+  showCopy = true,
 }: {
   code: string;
   language?: string;
   className?: string;
+  /** Hide the overlay copy chip when a caller provides its own (e.g. in a header). */
+  showCopy?: boolean;
 }) {
   return (
     <div
@@ -27,7 +30,7 @@ export function CodeBlock({
         </span>
       ) : null}
 
-      <CodeBlockCopy code={code} />
+      {showCopy ? <CodeBlockCopy code={code} /> : null}
 
       <pre className="overflow-x-auto p-4 pt-5 font-mono text-[13.5px] leading-[22px] font-medium text-[#E6EDF7]">
         <code>{code}</code>
