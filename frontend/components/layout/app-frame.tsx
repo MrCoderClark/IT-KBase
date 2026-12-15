@@ -8,6 +8,7 @@ import { can, type Role } from "@/lib/auth/policy";
 import type { AppSession } from "@/lib/auth/session";
 import { getKbNavCounts } from "@/lib/queries/articles";
 import { getArticleTree } from "@/lib/queries/article-tree";
+import { getSnippetNavCount } from "@/lib/queries/snippets";
 import { listRecentPaletteArticles } from "@/lib/queries/recent-articles";
 import { resolveAvatarSrc } from "@/lib/avatar/gravatar";
 import {
@@ -103,9 +104,18 @@ async function SidebarWithCounts({
   role: Role;
   logoUrl: string | null;
 }) {
-  const [counts, articleTree] = await Promise.all([
+  const [counts, articleTree, snippetsCount] = await Promise.all([
     getKbNavCounts(role, userId),
     getArticleTree(role, userId),
+    getSnippetNavCount(role, userId),
   ]);
-  return <Sidebar counts={counts} role={role} logoUrl={logoUrl} articleTree={articleTree} />;
+  return (
+    <Sidebar
+      counts={counts}
+      snippetsCount={snippetsCount}
+      role={role}
+      logoUrl={logoUrl}
+      articleTree={articleTree}
+    />
+  );
 }

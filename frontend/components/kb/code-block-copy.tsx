@@ -22,9 +22,17 @@ export function CodeBlockCopy({ code }: { code: string }) {
       type="button"
       aria-label={copied ? "Copied" : "Copy code"}
       onClick={handleCopy}
-      className="absolute top-2.5 right-2.5 inline-flex size-7 items-center justify-center rounded-sm text-white/55 transition-colors hover:bg-white/[0.08] hover:text-white/80"
+      className="absolute top-2 right-2 inline-flex h-7 items-center gap-1.5 rounded-md border border-white/15 bg-[#182238] px-2 text-[11px] font-semibold uppercase tracking-[0.04em] text-white/90 shadow-[0_2px_8px_rgba(0,0,0,0.55)] transition-colors hover:border-white/30 hover:bg-[#223052] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
     >
-      {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+      {copied ? (
+        <>
+          <Check size={13} aria-hidden /> Copied
+        </>
+      ) : (
+        <>
+          <Copy size={13} aria-hidden /> Copy
+        </>
+      )}
     </button>
   );
 }
