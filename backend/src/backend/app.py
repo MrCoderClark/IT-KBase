@@ -22,6 +22,7 @@ from backend.api.health import router as health_router
 from backend.api.ingest import build_ingest_router
 from backend.api.parse import build_parse_router
 from backend.api.principal import build_principal_router
+from backend.api.video import build_video_router
 from backend.config import get_settings
 from backend.storage import StorageError, ensure_local_upload_cors
 from backend.telemetry import (
@@ -116,6 +117,7 @@ def create_app() -> FastAPI:
     app.include_router(build_principal_router(principal))
     app.include_router(build_parse_router(principal))
     app.include_router(build_ingest_router(principal))
+    app.include_router(build_video_router(principal))
     app.include_router(build_assistant_router(principal))
 
     return app

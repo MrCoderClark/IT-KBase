@@ -9,6 +9,7 @@ import {
   withinVideoUploadLimit,
 } from "@/lib/ingestion/object-key";
 import { forbidBadOrigin } from "@/lib/security/request-origin";
+import { enqueueVideoJob, videoQueueEnabled } from "@/lib/video/queue";
 
 /**
  * Creates a video article from an already-uploaded SeaweedFS object.
@@ -102,13 +103,19 @@ export async function POST(request: Request): Promise<Response> {
         originalBytes,
         originalName,
         mimeType,
-        status: "ready", // phase 1: served from original; phase 2 switches to "queued"
+        // Queue for the ffmpeg pipeline when Redis is available; otherwise the
+        // UI still shows the upload and an operator can re-enqueue later.
+        status: videoQueueEnabled() ? "queued" : "ready",
       },
       select: { id: true, status: true },
     });
 
     return { article, video };
   });
+
+  if (result.video.status === "queued") {
+    await enqueueVideoJob(result.video.id, session.userId);
+  }
 
   return Response.json({
     articleId: result.article.id,

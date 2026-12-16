@@ -38,6 +38,10 @@ export async function VideoArticleView({ slug }: { slug: string }) {
           mimeType: true,
           status: true,
           durationSeconds: true,
+          width: true,
+          height: true,
+          videoCodec: true,
+          errorMessage: true,
           createdAt: true,
         },
       },
@@ -96,8 +100,11 @@ export async function VideoArticleView({ slug }: { slug: string }) {
                 {statusLabel(article.video.status)}
               </div>
               <p className="max-w-sm text-[13px] text-white/70">
-                Playback is wired in the next build. The original file is already in storage and
-                will be served once the player component lands (phase 1b).
+                {article.video.status === "failed" && article.video.errorMessage
+                  ? article.video.errorMessage
+                  : article.video.status === "ready"
+                    ? "Transcode complete. The HLS player lands in the next commit."
+                    : "ffmpeg is running. This page updates when the pipeline finishes."}
               </p>
             </div>
           </div>
@@ -123,6 +130,12 @@ export async function VideoArticleView({ slug }: { slug: string }) {
                 label="Duration"
                 value={article.video.durationSeconds ? formatDuration(article.video.durationSeconds) : "Not probed yet"}
               />
+              {article.video.width && article.video.height ? (
+                <Row label="Resolution" value={`${article.video.width}×${article.video.height}`} />
+              ) : null}
+              {article.video.videoCodec ? (
+                <Row label="Codec" value={article.video.videoCodec} />
+              ) : null}
               <Row label="Status" value={statusLabel(article.video.status)} />
               <Row
                 label="Uploaded"
@@ -160,10 +173,10 @@ export async function VideoArticleView({ slug }: { slug: string }) {
                 <StepDot done /> Upload stored
               </li>
               <li className="flex items-center gap-2">
-                <StepDot /> Playback (phase 1b)
+                <StepDot done={article.video.status === "ready"} /> ffmpeg transcode
               </li>
               <li className="flex items-center gap-2">
-                <Clock size={11} aria-hidden /> ffmpeg transcode (phase 2)
+                <Clock size={11} aria-hidden /> HLS player (next commit)
               </li>
               <li className="flex items-center gap-2">
                 <Clock size={11} aria-hidden /> Whisper transcript (phase 3)
