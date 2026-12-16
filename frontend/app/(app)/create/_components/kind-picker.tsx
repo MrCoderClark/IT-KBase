@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { FileText, Video as VideoIcon } from "lucide-react";
 import {
   Dialog,
@@ -23,6 +24,7 @@ const STORAGE_KEY = "techbase.create.defaultKind";
  * brings it back.
  */
 export function CreateKindPicker({ autoOpen }: { autoOpen: boolean }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -39,7 +41,7 @@ export function CreateKindPicker({ autoOpen }: { autoOpen: boolean }) {
       // storage disabled; fine
     }
     if (kind === "video") {
-      window.location.href = "/create/video";
+      router.push("/create/video");
       return;
     }
     setOpen(false);

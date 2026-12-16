@@ -256,7 +256,7 @@ export function UserDrawer({ user, onClose }: { user: UserRow | null; onClose: (
                 </section>
               ) : (
                 <p className="rounded-lg border border-border bg-surface-muted/60 p-3 text-[12px] text-fg-muted">
-                  You can't change your own role, suspend yourself, or delete your account from here.
+                  You cannot change your own role, suspend yourself, or delete your account from here.
                 </p>
               )}
             </div>
