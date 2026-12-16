@@ -1,5 +1,7 @@
 import { Suspense } from "react";
+import { prisma } from "@/lib/db";
 import { ArticleView } from "./_components/article-view";
+import { VideoArticleView } from "./_components/video-article-view";
 
 /**
  * Signed-in article read. This page stays inside the app layout so a click
@@ -19,7 +21,25 @@ export default function ArticlePage({
         <div className="px-6 py-10 text-[13px] text-fg-subtle">Loading article…</div>
       }
     >
-      <ArticleView params={params} searchParams={searchParams} />
+      <KindRouter params={params} searchParams={searchParams} />
     </Suspense>
   );
+}
+
+async function KindRouter({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ notice?: string; e?: string }>;
+}) {
+  const { slug } = await params;
+  const kindRow = await prisma.article.findUnique({
+    where: { slug },
+    select: { kind: true },
+  });
+  if (kindRow?.kind === "video") {
+    return <VideoArticleView slug={slug} />;
+  }
+  return <ArticleView params={params} searchParams={searchParams} />;
 }

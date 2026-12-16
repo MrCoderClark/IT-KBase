@@ -1,0 +1,230 @@
+import { notFound } from "next/navigation";
+import { Clock, FileVideo, Play } from "lucide-react";
+import { UserAvatar } from "@/components/kb/user-avatar";
+import { canReadArticle } from "@/lib/auth/policy";
+import { getSession } from "@/lib/auth/session";
+import { prisma } from "@/lib/db";
+
+/**
+ * Stub video article view (spec 22, phase 1a).
+ *
+ * Shows the upload metadata and a placeholder for the player. The actual
+ * `<video>` element wiring and source proxy come in phase 1b; HLS + player
+ * chrome + chapters + transcript come in phases 2–3.
+ */
+export async function VideoArticleView({ slug }: { slug: string }) {
+  const session = await getSession();
+  if (!session) notFound();
+
+  const article = await prisma.article.findUnique({
+    where: { slug },
+    select: {
+      id: true,
+      title: true,
+      summary: true,
+      status: true,
+      author: { select: { id: true, name: true, avatarUrl: true } },
+      createdAt: true,
+      updatedAt: true,
+      category: { select: { name: true, slug: true, color: true } },
+      tags: {
+        select: { tag: { select: { name: true, slug: true } } },
+      },
+      video: {
+        select: {
+          id: true,
+          originalName: true,
+          originalBytes: true,
+          mimeType: true,
+          status: true,
+          durationSeconds: true,
+          createdAt: true,
+        },
+      },
+    },
+  });
+  if (!article || !article.video) notFound();
+
+  const allowed = canReadArticle(session.role, session.userId, {
+    authorId: article.author.id,
+    status: article.status,
+  });
+  if (!allowed) notFound();
+
+  const dateStr = article.updatedAt.toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+
+  return (
+    <div className="mx-auto w-full max-w-[1200px] px-6 py-6">
+      <header className="mb-5">
+        <nav aria-label="Breadcrumb" className="mb-2 text-[12px] text-fg-subtle">
+          <span>Knowledge Base</span>
+          <span className="mx-1.5">›</span>
+          <span>Videos</span>
+          {article.category ? (
+            <>
+              <span className="mx-1.5">›</span>
+              <span>{article.category.name}</span>
+            </>
+          ) : null}
+        </nav>
+        <h1 className="text-[26px] font-bold tracking-tight text-fg">{article.title}</h1>
+        <div className="mt-2 flex flex-wrap items-center gap-3 text-[12px] text-fg-muted">
+          <UserAvatar name={article.author.name} src={article.author.avatarUrl} size={20} />
+          <span>Uploaded by {article.author.name}</span>
+          <span aria-hidden>·</span>
+          <span>Updated {dateStr}</span>
+          <span aria-hidden>·</span>
+          <span className="inline-flex items-center gap-1">
+            <FileVideo size={12} aria-hidden /> {formatBytes(article.video.originalBytes)}
+          </span>
+        </div>
+      </header>
+
+      <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
+        <section className="flex flex-col gap-4">
+          <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-xl border border-border bg-[#0B1220] text-white">
+            <div className="absolute inset-0 bg-gradient-to-br from-[#0B1220] to-[#182238]" />
+            <div className="relative z-10 flex flex-col items-center gap-3 px-6 text-center">
+              <span className="inline-flex size-16 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/25 backdrop-blur-sm">
+                <Play size={28} aria-hidden className="translate-x-0.5 text-white" />
+              </span>
+              <div className="text-[15px] font-semibold text-white">
+                {statusLabel(article.video.status)}
+              </div>
+              <p className="max-w-sm text-[13px] text-white/70">
+                Playback is wired in the next build. The original file is already in storage and
+                will be served once the player component lands (phase 1b).
+              </p>
+            </div>
+          </div>
+
+          {article.summary ? (
+            <section className="rounded-xl border border-border bg-surface p-5">
+              <h2 className="text-[13px] font-semibold uppercase tracking-wide text-fg-muted">
+                Overview
+              </h2>
+              <p className="mt-2 text-[14px] leading-6 text-fg">{article.summary}</p>
+            </section>
+          ) : null}
+        </section>
+
+        <aside className="flex flex-col gap-3">
+          <div className="rounded-xl border border-border bg-surface p-4">
+            <h2 className="text-[13px] font-semibold text-fg">Video details</h2>
+            <dl className="mt-3 grid grid-cols-1 gap-2 text-[12px]">
+              <Row label="File" value={article.video.originalName} />
+              <Row label="Format" value={article.video.mimeType} />
+              <Row label="Size" value={formatBytes(article.video.originalBytes)} />
+              <Row
+                label="Duration"
+                value={article.video.durationSeconds ? formatDuration(article.video.durationSeconds) : "Not probed yet"}
+              />
+              <Row label="Status" value={statusLabel(article.video.status)} />
+              <Row
+                label="Uploaded"
+                value={article.video.createdAt.toLocaleString("en-US", {
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                })}
+              />
+            </dl>
+          </div>
+
+          {article.tags.length ? (
+            <div className="rounded-xl border border-border bg-surface p-4">
+              <h2 className="text-[13px] font-semibold text-fg">Tags</h2>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {article.tags.map(({ tag }) => (
+                  <span
+                    key={tag.slug}
+                    className="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-fg-muted"
+                  >
+                    {tag.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <div className="rounded-xl border border-border bg-surface p-4">
+            <h2 className="text-[13px] font-semibold text-fg">Pipeline</h2>
+            <ol className="mt-2 space-y-1.5 text-[12px] text-fg-muted">
+              <li className="flex items-center gap-2">
+                <StepDot done /> Upload stored
+              </li>
+              <li className="flex items-center gap-2">
+                <StepDot /> Playback (phase 1b)
+              </li>
+              <li className="flex items-center gap-2">
+                <Clock size={11} aria-hidden /> ffmpeg transcode (phase 2)
+              </li>
+              <li className="flex items-center gap-2">
+                <Clock size={11} aria-hidden /> Whisper transcript (phase 3)
+              </li>
+              <li className="flex items-center gap-2">
+                <Clock size={11} aria-hidden /> Courses + playlist (phase 4)
+              </li>
+            </ol>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function Row({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <dt className="text-fg-muted">{label}</dt>
+      <dd className="text-right text-fg">{value}</dd>
+    </div>
+  );
+}
+
+function StepDot({ done = false }: { done?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`size-2 rounded-full ${done ? "bg-success" : "bg-fg-subtle/40"}`}
+    />
+  );
+}
+
+function statusLabel(status: string): string {
+  switch (status) {
+    case "uploading":
+      return "Uploading";
+    case "queued":
+      return "Queued for processing";
+    case "processing":
+      return "Processing…";
+    case "ready":
+      return "Ready";
+    case "failed":
+      return "Processing failed";
+    default:
+      return status;
+  }
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
+}
+
+function formatDuration(seconds: number): string {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  if (h) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}

@@ -126,6 +126,23 @@ enum SnippetVisibility {
   @@schema("public")
 }
 
+enum ArticleKind {
+  article
+  video
+
+  @@schema("public")
+}
+
+enum VideoStatus {
+  uploading
+  queued
+  processing
+  ready
+  failed
+
+  @@schema("public")
+}
+
 enum JobStatus {
   queued
   parsing
@@ -162,13 +179,16 @@ model User {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  articles      Article[]        @relation("ArticleAuthor")
-  versions      ArticleVersion[] @relation("VersionAuthor")
-  feedback      Feedback[]
-  notes         ArticleNote[]    @relation("NoteAuthor")
-  notifications Notification[]
-  snippets      Snippet[]        @relation("SnippetAuthor")
-  collections   Collection[]     @relation("CollectionOwner")
+  articles       Article[]        @relation("ArticleAuthor")
+  versions       ArticleVersion[] @relation("VersionAuthor")
+  feedback       Feedback[]
+  notes          ArticleNote[]    @relation("NoteAuthor")
+  notifications  Notification[]
+  snippets       Snippet[]        @relation("SnippetAuthor")
+  collections    Collection[]     @relation("CollectionOwner")
+  videoWatches   VideoWatch[]
+  videoLikes     VideoLike[]
+  courseProgress CourseProgress[]
 
   @@schema("public")
 }
@@ -203,6 +223,7 @@ model Article {
   visibility         ArticleVisibility @default(private)
   readingTimeMinutes Int               @default(0)
   version            String        @default("1.0")
+  kind               ArticleKind       @default(article)
 
   // Per-page access (spec 12-per-page-permissions.md)
   accessMode      ArticleAccessMode @default(inherit)
@@ -234,6 +255,8 @@ model Article {
   articleViews ArticleView[]
   ingestionJob IngestionJob?
   chunks       ArticleChunk[]
+  video        Video?
+  courseItems  CourseItem[]
 
   views      Int @default(0)
   helpful    Int @default(0)
@@ -601,6 +624,128 @@ model SnippetTag {
 
   @@id([snippetId, tagId])
   @@index([tagId])
+  @@schema("public")
+}
+
+// ---------------------------------------------------------------------------
+// Videos — spec 22-videos.md
+// A video article is an Article with kind = video and a 1:1 Video row.
+// Permissions, categories, tags, notes and views all reuse the Article surface.
+// ---------------------------------------------------------------------------
+
+model Video {
+  id        String  @id @default(cuid())
+  articleId String  @unique
+  article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  originalKey   String
+  originalBytes Int
+  originalName  String
+  mimeType      String
+
+  masterPlaylistKey String?
+  downloadMp4Key    String?
+  posterKey         String?
+  captionsKey       String?
+  transcriptKey     String?
+
+  durationSeconds Int?
+  width           Int?
+  height          Int?
+  videoCodec      String?
+  audioCodec      String?
+
+  /// Manually entered chapters: [{ t: seconds, title: string }]
+  chapters Json @default("[]")
+
+  totalWatchSeconds Int @default(0)
+  avgWatchSeconds   Int @default(0)
+  likes             Int @default(0)
+
+  status          VideoStatus @default(uploading)
+  processingJobId String?     @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  watches  VideoWatch[]
+  likesRel VideoLike[]
+
+  @@index([status])
+  @@schema("public")
+}
+
+model VideoWatch {
+  videoId         String
+  userId          String
+  positionSeconds Int      @default(0)
+  completed       Boolean  @default(false)
+  firstWatchedAt  DateTime @default(now())
+  lastWatchedAt   DateTime @default(now())
+
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([videoId, userId])
+  @@index([userId, lastWatchedAt])
+  @@schema("public")
+}
+
+model VideoLike {
+  videoId   String
+  userId    String
+  createdAt DateTime @default(now())
+
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([videoId, userId])
+  @@schema("public")
+}
+
+// ---------------------------------------------------------------------------
+// Courses — ordered sequences of articles (usually videos) with per-user progress.
+// ---------------------------------------------------------------------------
+
+model Course {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String?
+  coverKey    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  items    CourseItem[]
+  progress CourseProgress[]
+
+  @@schema("public")
+}
+
+model CourseItem {
+  id        String  @id @default(cuid())
+  courseId  String
+  course    Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  articleId String
+  article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  position  Int
+
+  @@unique([courseId, position])
+  @@index([articleId])
+  @@schema("public")
+}
+
+model CourseProgress {
+  courseId     String
+  userId       String
+  completedIds String[] @default([])
+  lastItemId   String?
+  updatedAt    DateTime @updatedAt
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, userId])
   @@schema("public")
 }
 

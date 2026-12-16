@@ -1,10 +1,10 @@
 import { mintIngestionAssertion } from "@/lib/auth/assertion";
 import { can } from "@/lib/auth/policy";
 import { getSession } from "@/lib/auth/session";
-import { keyOwnedBy, withinUploadLimit } from "@/lib/ingestion/object-key";
+import { keyOwnedBy, withinUploadLimit, withinVideoUploadLimit } from "@/lib/ingestion/object-key";
 import { forbidBadOrigin } from "@/lib/security/request-origin";
 
-export const maxDuration = 120;
+export const maxDuration = 600;
 
 const OBJECT_KEY_HEADER = "x-tb-object-key";
 
@@ -26,10 +26,18 @@ export async function PUT(request: Request): Promise<Response> {
     return Response.json({ error: "That file is not in storage." }, { status: 422 });
   }
 
+  const url = new URL(request.url);
+  const isVideo = url.searchParams.get("kind") === "video";
   const sizeHeader = request.headers.get("content-length");
   const sizeBytes = sizeHeader ? Number(sizeHeader) : 0;
-  if (sizeHeader && !withinUploadLimit(sizeBytes)) {
-    return Response.json({ error: "That file is larger than 25 MB." }, { status: 413 });
+  if (sizeHeader) {
+    const within = isVideo ? withinVideoUploadLimit(sizeBytes) : withinUploadLimit(sizeBytes);
+    if (!within) {
+      return Response.json(
+        { error: isVideo ? "That video is larger than 5 GB." : "That file is larger than 25 MB." },
+        { status: 413 },
+      );
+    }
   }
 
   const assertion = await mintIngestionAssertion(session, new Date());

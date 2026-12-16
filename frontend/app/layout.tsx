@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { THEME_INIT_SCRIPT } from "@/lib/security/theme-init-script";
+import { readSiteSettings } from "@/lib/settings/store";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -15,16 +16,23 @@ const geistMono = Geist_Mono({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: "TechBase — IT Knowledge Hub",
-    template: "%s · TechBase",
-  },
-  description:
-    "Enterprise IT knowledge base. Turn Word docs and PDFs into structured, searchable, versioned runbooks.",
-  applicationName: "TechBase",
-  authors: [{ name: "TechBase" }],
-};
+export async function generateMetadata(): Promise<Metadata> {
+  "use cache";
+  const settings = await readSiteSettings().catch(() => null);
+  const metadata: Metadata = {
+    title: {
+      default: "TechBase — IT Knowledge Hub",
+      template: "%s · TechBase",
+    },
+    description:
+      "Enterprise IT knowledge base. Turn Word docs and PDFs into structured, searchable, versioned runbooks.",
+    applicationName: "TechBase",
+    authors: [{ name: "TechBase" }],
+  };
+  const icon = settings?.logoUrl ?? "/techbase-icon.svg";
+  metadata.icons = { icon, apple: icon };
+  return metadata;
+}
 
 export const viewport: Viewport = {
   themeColor: [
