@@ -177,9 +177,13 @@ export function SnippetTable({
                 >
                   <td className="px-3 py-2 text-fg-subtle">
                     {s.fileCount > 0 ? (
-                      <FileCode size={15} aria-hidden title="Code snippet" />
+                      <span title="Code snippet" className="inline-flex">
+                        <FileCode size={15} aria-hidden />
+                      </span>
                     ) : (
-                      <FileText size={15} aria-hidden title="Note" />
+                      <span title="Note" className="inline-flex">
+                        <FileText size={15} aria-hidden />
+                      </span>
                     )}
                   </td>
                   <td className="px-3 py-2">
