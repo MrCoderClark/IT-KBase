@@ -1150,6 +1150,35 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "VideoProcessBody": {
+        "properties": {
+          "originalName": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Originalname",
+            "type": "string"
+          },
+          "sourceKey": {
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Sourcekey",
+            "type": "string"
+          },
+          "videoId": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Videoid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "videoId",
+          "sourceKey",
+          "originalName"
+        ],
+        "title": "VideoProcessBody",
+        "type": "object"
       }
     }
   },
@@ -1807,6 +1836,45 @@
         "summary": "Presign",
         "tags": [
           "ingest"
+        ]
+      }
+    },
+    "/v1/videos/process": {
+      "post": {
+        "operationId": "process_v1_videos_process_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VideoProcessBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Process",
+        "tags": [
+          "video"
         ]
       }
     }

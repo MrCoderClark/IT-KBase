@@ -664,6 +664,8 @@ model Video {
 
   status          VideoStatus @default(uploading)
   processingJobId String?     @unique
+  /// ffmpeg / Whisper stderr tail (8 KB cap) when status = failed.
+  errorMessage    String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
