@@ -1,4 +1,4 @@
-import { PASSWORD_POLICY_RULES } from "../../../auth/web/src";
+import { PASSWORD_POLICY_RULES } from "../../../auth/web/src/password-policy-rules";
 
 /** Compact list of the fixed password rules under create / reset fields. */
 export function PasswordPolicyHint({ className = "" }: { className?: string }) {

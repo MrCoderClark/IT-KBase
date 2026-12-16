@@ -1,12 +1,14 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { passwordProblem } from "../../../auth/web/src";
+import { passwordProblem, requestPasswordReset } from "../../../auth/web/src";
 import { prisma } from "@/lib/db";
+import { sendAuthEmail } from "./mail";
 import { can, ROLES, type Role } from "./policy";
 import { passwordHasher } from "./password";
 import { authStore } from "./store";
-import { currentRequestMeta, getSession, requestTime } from "./session";
+import { appOrigin, currentRequestMeta, getSession, requestTime } from "./session";
 import { accountEmail, accountName, deleteAccountBlock, disableSignInBlock, roleChangeBlock } from "./user-directory";
 
 function isRole(value: string): value is Role {
@@ -226,6 +228,88 @@ export async function updateUserProfile(formData: FormData): Promise<void> {
   });
   if (emailChanged && user.id === session.userId) redirect("/login");
   redirect(emailChanged ? "/admin/users?notice=email" : "/admin/users?notice=name");
+}
+
+export async function adminSendPasswordReset(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const userId = String(formData.get("userId") ?? "");
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, identityId: true },
+  });
+  if (!user?.identityId) redirect("/admin/users?e=missing");
+  const identity = await prisma.identity.findUnique({
+    where: { id: user.identityId },
+    select: { email: true },
+  });
+  if (!identity) redirect("/admin/users?e=missing");
+
+  const headerList = await headers();
+  const meta = await currentRequestMeta();
+  const result = await requestPasswordReset({
+    store: authStore,
+    email: identity.email,
+    now: await requestTime(),
+    ip: meta.ip,
+    userAgent: meta.userAgent,
+  });
+  if (result.status === "rate_limited") redirect("/admin/users?e=rate");
+  if (result.status === "invalid_email") redirect("/admin/users?e=missing");
+
+  if (result.mail) {
+    const origin = appOrigin(headerList);
+    const path = result.mail.kind === "reset_password" ? "/reset-password" : "/verify-email";
+    const url = `${origin}${path}?token=${encodeURIComponent(result.mail.token)}`;
+    const subject =
+      result.mail.kind === "reset_password" ? "Reset your TechBase password" : "Verify your TechBase email";
+    const lifetime = result.mail.kind === "reset_password" ? "one hour" : "24 hours";
+    await sendAuthEmail({
+      to: result.mail.to,
+      subject,
+      text: `${subject}:\n${url}\n\nThis link expires in ${lifetime} and works once.`,
+    });
+  }
+
+  redirect("/admin/users?notice=reset_sent");
+}
+
+export async function adminSetUserPassword(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const userId = String(formData.get("userId") ?? "");
+  const password = String(formData.get("password") ?? "");
+  if (password !== String(formData.get("confirmPassword") ?? "")) redirect("/admin/users?e=match");
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, identityId: true },
+  });
+  if (!user?.identityId) redirect("/admin/users?e=missing");
+
+  const { zxcvbnScore } = await import("./zxcvbn-score");
+  const problem = await passwordProblem(password, { score: zxcvbnScore });
+  if (problem) redirect(`/admin/users?e=password&m=${encodeURIComponent(problem)}`);
+
+  const now = await requestTime();
+  const passwordHash = await passwordHasher.hash(password);
+  await prisma.$transaction([
+    prisma.identity.update({
+      where: { id: user.identityId },
+      data: { passwordHash, sessionGen: { increment: 1 } },
+    }),
+    prisma.identitySession.updateMany({
+      where: { identityId: user.identityId, revokedAt: null },
+      data: { revokedAt: now },
+    }),
+  ]);
+
+  const meta = await currentRequestMeta();
+  await authStore.audit({
+    identityId: user.identityId,
+    action: "admin_password_set",
+    ip: meta.ip,
+    userAgent: meta.userAgent,
+  });
+  redirect("/admin/users?notice=password_set");
 }
 
 export async function deleteUser(formData: FormData): Promise<void> {
