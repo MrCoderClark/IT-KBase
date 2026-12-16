@@ -1,7 +1,14 @@
 import { can } from "@/lib/auth/policy";
 import { getSession } from "@/lib/auth/session";
 import { presignUpload } from "@/lib/ingestion/parse-docx";
-import { safeFileName, sourceKindOf, withinUploadLimit } from "@/lib/ingestion/object-key";
+import {
+  safeFileName,
+  sourceKindOf,
+  videoKindOf,
+  VIDEO_MAX_BYTES,
+  withinUploadLimit,
+  withinVideoUploadLimit,
+} from "@/lib/ingestion/object-key";
 import { forbidBadOrigin } from "@/lib/security/request-origin";
 
 export async function POST(request: Request): Promise<Response> {
@@ -13,6 +20,9 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: "Your role can read articles. An author, reviewer, or admin can import one." }, { status: 403 });
   }
 
+  const url = new URL(request.url);
+  const kind = url.searchParams.get("kind") === "video" ? "video" : "document";
+
   const body = (await request.json().catch(() => null)) as {
     fileName?: unknown;
     contentType?: unknown;
@@ -20,11 +30,24 @@ export async function POST(request: Request): Promise<Response> {
   } | null;
   const fileName = typeof body?.fileName === "string" ? safeFileName(body.fileName) : "";
   const sizeBytes = typeof body?.sizeBytes === "number" ? body.sizeBytes : 0;
-  if (!sourceKindOf(fileName)) {
-    return Response.json({ error: "Only a .docx or .pdf file can be imported." }, { status: 415 });
-  }
-  if (!withinUploadLimit(sizeBytes)) {
-    return Response.json({ error: "That file is larger than 25 MB." }, { status: 413 });
+
+  if (kind === "video") {
+    if (!videoKindOf(fileName)) {
+      return Response.json(
+        { error: "Only .mp4, .mov, .m4v, .mkv, .webm, .mpeg, .mpg, or .avi videos can be uploaded." },
+        { status: 415 },
+      );
+    }
+    if (!withinVideoUploadLimit(sizeBytes)) {
+      return Response.json({ error: "That video is larger than 5 GB." }, { status: 413 });
+    }
+  } else {
+    if (!sourceKindOf(fileName)) {
+      return Response.json({ error: "Only a .docx or .pdf file can be imported." }, { status: 415 });
+    }
+    if (!withinUploadLimit(sizeBytes)) {
+      return Response.json({ error: "That file is larger than 25 MB." }, { status: 413 });
+    }
   }
 
   const signed = await presignUpload(session, {
@@ -38,6 +61,6 @@ export async function POST(request: Request): Promise<Response> {
     key: signed.key,
     url: signed.url,
     headers: signed.headers,
-    maxBytes: 25 * 1024 * 1024,
+    maxBytes: kind === "video" ? VIDEO_MAX_BYTES : 25 * 1024 * 1024,
   });
 }

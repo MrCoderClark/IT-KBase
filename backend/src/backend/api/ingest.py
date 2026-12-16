@@ -30,13 +30,15 @@ from backend.telemetry import get_logger, get_tracer, iter_with_context
 log = get_logger(__name__)
 
 _MAX_BYTES = 25 * 1024 * 1024
+_MAX_VIDEO_BYTES = 5 * 1024 * 1024 * 1024  # 5 GB soft cap, spec 22 §4
 _OBJECT_KEY_HEADER = "x-tb-object-key"
 
 
 class PresignBody(BaseModel):
+    # Permissive upper bound so videos can presign; Next enforces the per-kind cap first.
     fileName: str = Field(min_length=1, max_length=180)
     contentType: str = Field(min_length=1, max_length=120)
-    sizeBytes: int = Field(ge=1, le=_MAX_BYTES)
+    sizeBytes: int = Field(ge=1, le=_MAX_VIDEO_BYTES)
 
 
 class PresignResult(BaseModel):
@@ -87,8 +89,8 @@ def build_ingest_router(dependency) -> APIRouter:
         data = await request.body()
         if len(data) < 1:
             raise HTTPException(status_code=422, detail="The upload was empty.")
-        if len(data) > _MAX_BYTES:
-            raise HTTPException(status_code=413, detail="That file is larger than 25 MB.")
+        if len(data) > _MAX_VIDEO_BYTES:
+            raise HTTPException(status_code=413, detail="That file is larger than 5 GB.")
         try:
             await asyncio.to_thread(put_object, key, data, content_type or "application/octet-stream")
         except StorageError as exc:
@@ -239,16 +241,37 @@ def _require_importer(principal: Principal) -> None:
     require_capability(principal, "article.create", detail="You cannot import articles.")
 
 
+_VIDEO_SUFFIXES = (".mp4", ".mov", ".m4v", ".mkv", ".webm", ".mpeg", ".mpg", ".avi")
+_VIDEO_CONTENT_TYPES = {
+    ".mp4": "video/mp4",
+    ".mov": "video/quicktime",
+    ".m4v": "video/mp4",
+    ".mkv": "video/x-matroska",
+    ".webm": "video/webm",
+    ".mpeg": "video/mpeg",
+    ".mpg": "video/mpeg",
+    ".avi": "video/x-msvideo",
+}
+
+
 def _suffix(name: str) -> str:
     lower = name.lower()
     if lower.endswith(".docx"):
         return ".docx"
     if lower.endswith(".pdf"):
         return ".pdf"
-    raise HTTPException(status_code=415, detail="Only a .docx or .pdf file can be imported.")
+    for ext in _VIDEO_SUFFIXES:
+        if lower.endswith(ext):
+            return ext
+    raise HTTPException(
+        status_code=415,
+        detail="Only .docx, .pdf, or a supported video (.mp4, .mov, .m4v, .mkv, .webm, .mpeg, .mpg, .avi) can be uploaded.",
+    )
 
 
 def _content_type(suffix: str) -> str:
     if suffix == ".pdf":
         return "application/pdf"
-    return "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    if suffix == ".docx":
+        return "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    return _VIDEO_CONTENT_TYPES.get(suffix, "application/octet-stream")

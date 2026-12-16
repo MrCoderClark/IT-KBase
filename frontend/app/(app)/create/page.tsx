@@ -6,11 +6,12 @@ import { getSession } from "@/lib/auth/session";
 import { blankDraft } from "@/lib/editor/draft";
 import { getAllCategories, getAllTags } from "@/lib/queries/articles";
 import { prisma } from "@/lib/db";
+import { CreateKindPicker } from "./_components/kind-picker";
 
 export default function CreateArticlePage({
   searchParams,
 }: {
-  searchParams: Promise<{ parentId?: string }>;
+  searchParams: Promise<{ parentId?: string; kind?: string }>;
 }) {
   return (
     <Suspense
@@ -26,7 +27,7 @@ export default function CreateArticlePage({
 async function CreateEditor({
   searchParams,
 }: {
-  searchParams: Promise<{ parentId?: string }>;
+  searchParams: Promise<{ parentId?: string; kind?: string }>;
 }) {
   const [session, query] = await Promise.all([getSession(), searchParams]);
   if (!session || !can(session.role, "article.create")) {
@@ -53,14 +54,18 @@ async function CreateEditor({
   }
 
   const [categories, tags] = await Promise.all([getAllCategories(), getAllTags()]);
+  const autoOpenPicker = query.kind !== "article"; // /create?kind=article skips the picker
   return (
-    <ArticleEditor
-      draft={blankDraft(parentId)}
-      categories={categories}
-      tags={tags}
-      role={session.role}
-      authorName={session.name}
-      parentTitle={parentTitle}
-    />
+    <>
+      <CreateKindPicker autoOpen={autoOpenPicker} />
+      <ArticleEditor
+        draft={blankDraft(parentId)}
+        categories={categories}
+        tags={tags}
+        role={session.role}
+        authorName={session.name}
+        parentTitle={parentTitle}
+      />
+    </>
   );
 }
