@@ -21,6 +21,7 @@ from backend.video.transcode import (
     transcode_download_mp4,
     transcode_hls,
 )
+from backend.video.whisper import TranscribeError, TranscriptResult, transcribe
 
 
 def run_video_job(
@@ -110,11 +111,32 @@ def _run(
         return
     yield _progress(video_id, "poster", "done", 100, "poster captured")
 
-    # Stage 6 — upload artifacts
+    # Stage 6 — Whisper transcript (non-fatal: a failure here leaves the video
+    # watchable, just without captions). Feeds the 720p MP4 because it's small
+    # and already available on local disk.
+    yield _progress(video_id, "transcript", "running", 0, "transcribing audio with Whisper")
+    transcript: TranscriptResult | None = None
+    try:
+        transcript = transcribe(
+            mp4_path,
+            on_progress=lambda pct, detail: None,
+        )
+    except TranscribeError as exc:
+        yield _progress(video_id, "transcript", "skipped", 100, f"skipped: {exc}")
+    else:
+        yield _progress(
+            video_id,
+            "transcript",
+            "done",
+            100,
+            f"{len(transcript.segments)} cues, {transcript.language}",
+        )
+
+    # Stage 7 — upload artifacts
     yield _progress(video_id, "upload", "running", 0, "writing HLS + MP4 + poster to storage")
     base_key = _artifact_base_key(video_id, source_key)
     try:
-        uploaded = _upload_artifacts(hls, mp4_path, poster_path, base_key)
+        uploaded = _upload_artifacts(hls, mp4_path, poster_path, base_key, transcript)
     except StorageError as exc:
         yield _failed(video_id, "upload", str(exc))
         return
@@ -143,7 +165,8 @@ def _upload_artifacts(
     mp4_path: Path,
     poster_path: Path,
     base_key: str,
-) -> dict[str, str | list[str]]:
+    transcript: TranscriptResult | None,
+) -> dict[str, str | list[str] | None]:
     variant_keys: dict[str, list[str]] = {}
 
     for name, variant_dir in hls.variant_dirs.items():
@@ -167,11 +190,21 @@ def _upload_artifacts(
     poster_key = f"{base_key}/poster.jpg"
     put_object(poster_key, poster_path.read_bytes(), "image/jpeg")
 
+    captions_key: str | None = None
+    transcript_key: str | None = None
+    if transcript is not None and transcript.segments:
+        captions_key = f"{base_key}/transcript/en.vtt"
+        put_object(captions_key, transcript.vtt.encode("utf-8"), "text/vtt")
+        transcript_key = f"{base_key}/transcript/en.txt"
+        put_object(transcript_key, transcript.plain.encode("utf-8"), "text/plain; charset=utf-8")
+
     return {
         "masterPlaylistKey": master_key,
         "variantKeys": variant_keys,
         "downloadMp4Key": mp4_key,
         "posterKey": poster_key,
+        "captionsKey": captions_key,
+        "transcriptKey": transcript_key,
     }
 
 

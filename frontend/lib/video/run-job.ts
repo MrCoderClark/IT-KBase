@@ -166,6 +166,8 @@ async function persistReady(
       masterPlaylistKey: data.masterPlaylistKey,
       downloadMp4Key: data.downloadMp4Key,
       posterKey: data.posterKey,
+      captionsKey: data.captionsKey ?? null,
+      transcriptKey: data.transcriptKey ?? null,
       errorMessage: null,
     },
   });

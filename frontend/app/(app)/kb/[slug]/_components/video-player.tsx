@@ -21,12 +21,19 @@ const MUTED_STORAGE_KEY = "techbase.video.muted";
  *   F                 toggle fullscreen
  *   0–9               seek to 0–90%
  */
-export function VideoPlayer({ videoId }: { videoId: string }) {
+export function VideoPlayer({
+  videoId,
+  hasCaptions = false,
+}: {
+  videoId: string;
+  hasCaptions?: boolean;
+}) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const masterUrl = `/api/videos/${videoId}/segment/hls/master.m3u8`;
   const posterUrl = `/api/videos/${videoId}/segment/poster.jpg`;
+  const captionsUrl = `/api/videos/${videoId}/segment/transcript/en.vtt`;
 
   useEffect(() => {
     const video = videoRef.current;
@@ -149,9 +156,14 @@ export function VideoPlayer({ videoId }: { videoId: string }) {
         preload="metadata"
         poster={posterUrl}
         playsInline
+        data-tb-video={videoId}
         className="h-full w-full"
       >
-        <track kind="captions" />
+        {hasCaptions ? (
+          <track kind="captions" src={captionsUrl} srcLang="en" label="English" default />
+        ) : (
+          <track kind="captions" />
+        )}
       </video>
       {error ? (
         <div className="absolute inset-x-0 bottom-0 bg-black/80 px-3 py-2 text-[12px] text-white">
