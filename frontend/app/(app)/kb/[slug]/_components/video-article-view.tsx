@@ -4,6 +4,9 @@ import { UserAvatar } from "@/components/kb/user-avatar";
 import { canReadArticle } from "@/lib/auth/policy";
 import { getSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
+import { VideoPlayer } from "./video-player";
+import { VideoProgress } from "./video-progress";
+import { VideoRetryButton } from "./video-retry-button";
 
 /**
  * Stub video article view (spec 22, phase 1a).
@@ -90,24 +93,32 @@ export async function VideoArticleView({ slug }: { slug: string }) {
 
       <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
         <section className="flex flex-col gap-4">
-          <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-xl border border-border bg-[#0B1220] text-white">
-            <div className="absolute inset-0 bg-gradient-to-br from-[#0B1220] to-[#182238]" />
-            <div className="relative z-10 flex flex-col items-center gap-3 px-6 text-center">
-              <span className="inline-flex size-16 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/25 backdrop-blur-sm">
-                <Play size={28} aria-hidden className="translate-x-0.5 text-white" />
-              </span>
-              <div className="text-[15px] font-semibold text-white">
-                {statusLabel(article.video.status)}
-              </div>
-              <p className="max-w-sm text-[13px] text-white/70">
-                {article.video.status === "failed" && article.video.errorMessage
-                  ? article.video.errorMessage
-                  : article.video.status === "ready"
-                    ? "Transcode complete. The HLS player lands in the next commit."
+          {article.video.status === "ready" ? (
+            <VideoPlayer videoId={article.video.id} />
+          ) : (
+            <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-xl border border-border bg-[#0B1220] text-white">
+              <div className="absolute inset-0 bg-gradient-to-br from-[#0B1220] to-[#182238]" />
+              <div className="relative z-10 flex flex-col items-center gap-3 px-6 text-center">
+                <span className="inline-flex size-16 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/25 backdrop-blur-sm">
+                  <Play size={28} aria-hidden className="translate-x-0.5 text-white" />
+                </span>
+                <div className="text-[15px] font-semibold text-white">
+                  {statusLabel(article.video.status)}
+                </div>
+                <p className="max-w-sm text-[13px] text-white/70">
+                  {article.video.status === "failed" && article.video.errorMessage
+                    ? article.video.errorMessage
                     : "ffmpeg is running. This page updates when the pipeline finishes."}
-              </p>
+                </p>
+                {article.video.status === "failed" ? (
+                  <VideoRetryButton videoId={article.video.id} />
+                ) : null}
+              </div>
+              {(article.video.status === "queued" || article.video.status === "processing" || article.video.status === "uploading") ? (
+                <VideoProgress videoId={article.video.id} />
+              ) : null}
             </div>
-          </div>
+          )}
 
           {article.summary ? (
             <section className="rounded-xl border border-border bg-surface p-5">
@@ -176,7 +187,7 @@ export async function VideoArticleView({ slug }: { slug: string }) {
                 <StepDot done={article.video.status === "ready"} /> ffmpeg transcode
               </li>
               <li className="flex items-center gap-2">
-                <Clock size={11} aria-hidden /> HLS player (next commit)
+                <StepDot done={article.video.status === "ready"} /> HLS playback
               </li>
               <li className="flex items-center gap-2">
                 <Clock size={11} aria-hidden /> Whisper transcript (phase 3)

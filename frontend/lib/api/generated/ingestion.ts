@@ -323,6 +323,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/videos/object": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Object
+         * @description Stream a video artifact (HLS segment, poster, download.mp4) to Next.
+         *
+         *     The Next route /api/videos/[id]/segment/* is the gate: it resolves the
+         *     path against the Video row and rejects anyone who cannot read that
+         *     article. This endpoint trusts the caller once the assertion is valid.
+         */
+        get: operations["read_object_v1_videos_object_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/videos/process": {
         parameters: {
             query?: never;
@@ -1450,6 +1474,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PresignResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_object_v1_videos_object_get: {
+        parameters: {
+            query: {
+                key: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
