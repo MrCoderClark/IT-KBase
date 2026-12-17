@@ -97,10 +97,18 @@ export async function VideoArticleView({ slug }: { slug: string }) {
       <div className="grid gap-5 md:grid-cols-[1fr_320px]">
         <section className="flex flex-col gap-4">
           {article.video.status === "ready" ? (
-            <VideoPlayer
-              videoId={article.video.id}
-              hasCaptions={Boolean(article.video.captionsKey)}
-            />
+            <>
+              <VideoPlayer
+                videoId={article.video.id}
+                hasCaptions={Boolean(article.video.captionsKey)}
+              />
+              {!article.video.captionsKey ? (
+                <p className="text-[12px] text-fg-muted">
+                  No captions or transcript were generated for this video (the audio may be silent,
+                  or the transcriber was unavailable). Retry the pipeline to try again.
+                </p>
+              ) : null}
+            </>
           ) : (
             <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-xl border border-border bg-[#0B1220] text-white">
               <div className="absolute inset-0 bg-gradient-to-br from-[#0B1220] to-[#182238]" />
