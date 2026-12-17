@@ -90,5 +90,7 @@ function terminalReadyPayload(id: string): ReadyData {
     variantKeys: {},
     downloadMp4Key: "",
     posterKey: "",
+    captionsKey: null,
+    transcriptKey: null,
   };
 }

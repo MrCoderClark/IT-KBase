@@ -25,6 +25,8 @@ export type VideoProgressEvent =
         variantKeys: Record<string, string[]>;
         downloadMp4Key: string;
         posterKey: string;
+        captionsKey: string | null;
+        transcriptKey: string | null;
       };
     }
   | { type: "failed"; data: { videoId: string; code: string; message: string } };

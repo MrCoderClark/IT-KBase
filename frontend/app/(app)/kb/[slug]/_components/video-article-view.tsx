@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { VideoPlayer } from "./video-player";
 import { VideoProgress } from "./video-progress";
 import { VideoRetryButton } from "./video-retry-button";
+import { VideoTranscript } from "./video-transcript";
 
 /**
  * Stub video article view (spec 22, phase 1a).
@@ -44,6 +45,8 @@ export async function VideoArticleView({ slug }: { slug: string }) {
           width: true,
           height: true,
           videoCodec: true,
+          captionsKey: true,
+          transcriptKey: true,
           errorMessage: true,
           createdAt: true,
         },
@@ -91,10 +94,13 @@ export async function VideoArticleView({ slug }: { slug: string }) {
         </div>
       </header>
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
+      <div className="grid gap-5 md:grid-cols-[1fr_320px]">
         <section className="flex flex-col gap-4">
           {article.video.status === "ready" ? (
-            <VideoPlayer videoId={article.video.id} />
+            <VideoPlayer
+              videoId={article.video.id}
+              hasCaptions={Boolean(article.video.captionsKey)}
+            />
           ) : (
             <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-xl border border-border bg-[#0B1220] text-white">
               <div className="absolute inset-0 bg-gradient-to-br from-[#0B1220] to-[#182238]" />
@@ -108,7 +114,7 @@ export async function VideoArticleView({ slug }: { slug: string }) {
                 <p className="max-w-sm text-[13px] text-white/70">
                   {article.video.status === "failed" && article.video.errorMessage
                     ? article.video.errorMessage
-                    : "ffmpeg is running. This page updates when the pipeline finishes."}
+                    : "Processing this video — the progress bar below updates live, and the page switches to the player as soon as it finishes."}
                 </p>
                 {article.video.status === "failed" ? (
                   <VideoRetryButton videoId={article.video.id} />
@@ -127,6 +133,10 @@ export async function VideoArticleView({ slug }: { slug: string }) {
               </h2>
               <p className="mt-2 text-[14px] leading-6 text-fg">{article.summary}</p>
             </section>
+          ) : null}
+
+          {article.video.status === "ready" && article.video.captionsKey ? (
+            <VideoTranscript videoId={article.video.id} />
           ) : null}
         </section>
 
@@ -190,7 +200,7 @@ export async function VideoArticleView({ slug }: { slug: string }) {
                 <StepDot done={article.video.status === "ready"} /> HLS playback
               </li>
               <li className="flex items-center gap-2">
-                <Clock size={11} aria-hidden /> Whisper transcript (phase 3)
+                <StepDot done={Boolean(article.video.captionsKey)} /> Whisper transcript
               </li>
               <li className="flex items-center gap-2">
                 <Clock size={11} aria-hidden /> Courses + playlist (phase 4)
