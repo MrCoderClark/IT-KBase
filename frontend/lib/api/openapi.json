@@ -1839,6 +1839,49 @@
         ]
       }
     },
+    "/v1/videos/object": {
+      "get": {
+        "description": "Stream a video artifact (HLS segment, poster, download.mp4) to Next.\n\nThe Next route /api/videos/[id]/segment/* is the gate: it resolves the\npath against the Video row and rejects anyone who cannot read that\narticle. This endpoint trusts the caller once the assertion is valid.",
+        "operationId": "read_object_v1_videos_object_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "maxLength": 400,
+              "minLength": 1,
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Object",
+        "tags": [
+          "video"
+        ]
+      }
+    },
     "/v1/videos/process": {
       "post": {
         "operationId": "process_v1_videos_process_post",

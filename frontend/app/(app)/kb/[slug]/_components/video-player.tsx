@@ -1,0 +1,163 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Hls from "hls.js";
+
+const MUTED_STORAGE_KEY = "techbase.video.muted";
+
+/**
+ * HLS.js player with native fallback (Safari), standard keyboard shortcuts,
+ * and a poster/play-overlay for the first interaction.
+ *
+ * Sources:
+ *   master  = /api/videos/{id}/segment/hls/master.m3u8
+ *   poster  = /api/videos/{id}/segment/poster.jpg
+ *
+ * Keybindings (YouTube-ish, spec 22 §6):
+ *   Space / K         toggle play
+ *   Left / Right      seek ±5s
+ *   J / L             seek ±10s
+ *   M                 toggle mute
+ *   F                 toggle fullscreen
+ *   0–9               seek to 0–90%
+ */
+export function VideoPlayer({ videoId }: { videoId: string }) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const masterUrl = `/api/videos/${videoId}/segment/hls/master.m3u8`;
+  const posterUrl = `/api/videos/${videoId}/segment/poster.jpg`;
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    // Restore mute preference from last visit (default: unmuted).
+    const stored = typeof window !== "undefined" ? window.localStorage.getItem(MUTED_STORAGE_KEY) : null;
+    video.muted = stored === "true";
+
+    // Persist whatever the user ends up with so the next load matches.
+    const onVolumeChange = () => {
+      try {
+        window.localStorage.setItem(MUTED_STORAGE_KEY, String(video.muted));
+      } catch {
+        // storage disabled; fine
+      }
+    };
+    video.addEventListener("volumechange", onVolumeChange);
+
+    // Safari / iOS: native HLS. Everyone else: hls.js.
+    if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      video.src = masterUrl;
+      return () => {
+        video.removeEventListener("volumechange", onVolumeChange);
+      };
+    }
+
+    if (!Hls.isSupported()) {
+      setError("This browser does not support HLS playback.");
+      return () => {
+        video.removeEventListener("volumechange", onVolumeChange);
+      };
+    }
+
+    const hls = new Hls({
+      lowLatencyMode: false,
+      enableWorker: true,
+      maxBufferLength: 30,
+    });
+    hls.loadSource(masterUrl);
+    hls.attachMedia(video);
+    hls.on(Hls.Events.ERROR, (_event, data) => {
+      if (data.fatal) {
+        setError(
+          data.details === "manifestLoadError"
+            ? "The HLS manifest could not be loaded. The pipeline may still be running."
+            : `Playback error: ${data.details}`,
+        );
+      }
+    });
+
+    return () => {
+      video.removeEventListener("volumechange", onVolumeChange);
+      hls.destroy();
+    };
+  }, [masterUrl]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const video = videoRef.current;
+      if (!video) return;
+      const target = event.target as HTMLElement | null;
+      if (target && target.tagName && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+      if (target?.isContentEditable) return;
+
+      switch (event.key) {
+        case " ":
+        case "k":
+        case "K":
+          event.preventDefault();
+          if (video.paused) void video.play();
+          else video.pause();
+          break;
+        case "ArrowLeft":
+          event.preventDefault();
+          video.currentTime = Math.max(0, video.currentTime - 5);
+          break;
+        case "ArrowRight":
+          event.preventDefault();
+          video.currentTime = Math.min(video.duration || 0, video.currentTime + 5);
+          break;
+        case "j":
+        case "J":
+          event.preventDefault();
+          video.currentTime = Math.max(0, video.currentTime - 10);
+          break;
+        case "l":
+        case "L":
+          event.preventDefault();
+          video.currentTime = Math.min(video.duration || 0, video.currentTime + 10);
+          break;
+        case "m":
+        case "M":
+          event.preventDefault();
+          video.muted = !video.muted;
+          break;
+        case "f":
+        case "F":
+          event.preventDefault();
+          if (document.fullscreenElement) void document.exitFullscreen();
+          else void video.requestFullscreen();
+          break;
+        default:
+          if (/^[0-9]$/.test(event.key)) {
+            event.preventDefault();
+            const fraction = parseInt(event.key, 10) / 10;
+            if (video.duration > 0) video.currentTime = video.duration * fraction;
+          }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  return (
+    <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-border bg-black">
+      <video
+        ref={videoRef}
+        controls
+        preload="metadata"
+        poster={posterUrl}
+        playsInline
+        className="h-full w-full"
+      >
+        <track kind="captions" />
+      </video>
+      {error ? (
+        <div className="absolute inset-x-0 bottom-0 bg-black/80 px-3 py-2 text-[12px] text-white">
+          {error}
+        </div>
+      ) : null}
+    </div>
+  );
+}
