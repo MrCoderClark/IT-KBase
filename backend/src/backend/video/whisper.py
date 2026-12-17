@@ -1,10 +1,10 @@
 """faster-whisper transcription for the video pipeline.
 
-Runs the model against a local media file (we feed it the 720p MP4 that the
-transcode stage produced — small, fast, same audio) and emits:
-
-  - WebVTT caption text (one cue per segment)
-  - plain-text transcript (just the joined text, no timing)
+Input is a pre-decoded 16 kHz mono PCM WAV (the pipeline calls
+`extract_audio_wav` first). We load it into a numpy float32 array and feed
+that straight to `model.transcribe(array, ...)`, which skips faster-whisper's
+PyAV decoding path entirely — that path currently fails on this environment
+with `open() got an unexpected keyword argument 'metadata_errors'`.
 
 The model is loaded once and cached on the module so repeated jobs don't pay
 the load cost. CPU + int8 by default; override via env.
@@ -13,9 +13,12 @@ the load cost. CPU + int8 by default; override via env.
 from __future__ import annotations
 
 import os
+import wave
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+
+import numpy as np
 
 _model = None
 
@@ -58,11 +61,19 @@ def transcribe(
 
     model = _get_model(WhisperModel)
     if on_progress:
-        on_progress(0, "loading model")
+        on_progress(0, "loading audio")
+
+    try:
+        audio = _load_wav_mono_16k(media_path)
+    except Exception as exc:
+        raise TranscribeError(f"could not read WAV {media_path.name}: {exc}") from exc
+
+    if on_progress:
+        on_progress(0, "running model")
 
     try:
         segments_iter, info = model.transcribe(
-            str(media_path),
+            audio,
             beam_size=1,
             vad_filter=True,
             vad_parameters={"min_silence_duration_ms": 500},
@@ -140,3 +151,21 @@ def _vtt_timestamp(t: float) -> str:
 
 def _render_plain(segments: list[TranscriptSegment]) -> str:
     return "\n".join(seg.text for seg in segments) + ("\n" if segments else "")
+
+
+def _load_wav_mono_16k(path: Path) -> np.ndarray:
+    """Load a 16-bit PCM mono 16 kHz WAV into a float32 numpy array in [-1, 1].
+
+    ffmpeg (via `extract_audio_wav`) guarantees that format; this check exists
+    so a surprise file format turns into a clear error instead of a crash.
+    """
+    with wave.open(str(path), "rb") as w:
+        channels = w.getnchannels()
+        rate = w.getframerate()
+        width = w.getsampwidth()
+        frames = w.readframes(w.getnframes())
+    if channels != 1 or rate != 16000 or width != 2:
+        raise ValueError(
+            f"expected mono 16 kHz 16-bit PCM, got {channels}ch / {rate} Hz / {width * 8}-bit",
+        )
+    return np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0

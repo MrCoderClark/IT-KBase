@@ -17,11 +17,12 @@ from backend.video.probe import ProbeError, probe
 from backend.video.transcode import (
     HlsOutput,
     TranscodeError,
+    extract_audio_wav,
     extract_poster,
     transcode_download_mp4,
     transcode_hls,
 )
-from backend.video.whisper import TranscribeError, TranscriptResult, transcribe
+from backend.video.whisper import TranscriptResult, transcribe
 
 
 def run_video_job(
@@ -112,25 +113,32 @@ def _run(
     yield _progress(video_id, "poster", "done", 100, "poster captured")
 
     # Stage 6 — Whisper transcript (non-fatal: a failure here leaves the video
-    # watchable, just without captions). Feeds the 720p MP4 because it's small
-    # and already available on local disk.
-    yield _progress(video_id, "transcript", "running", 0, "transcribing audio with Whisper")
+    # watchable, just without captions). We decode audio to 16 kHz mono WAV
+    # with ffmpeg first and hand that to Whisper, which sidesteps PyAV's
+    # `metadata_errors` kwarg incompatibility.
+    yield _progress(video_id, "transcript", "running", 0, "decoding audio for Whisper")
     transcript: TranscriptResult | None = None
+    audio_path = work / "audio.wav"
     try:
-        transcript = transcribe(
-            mp4_path,
-            on_progress=lambda pct, detail: None,
-        )
-    except TranscribeError as exc:
-        yield _progress(video_id, "transcript", "skipped", 100, f"skipped: {exc}")
+        extract_audio_wav(mp4_path, audio_path)
+    except TranscodeError as exc:
+        yield _progress(video_id, "transcript", "skipped", 100, f"audio decode failed: {exc}")
     else:
-        yield _progress(
-            video_id,
-            "transcript",
-            "done",
-            100,
-            f"{len(transcript.segments)} cues, {transcript.language}",
-        )
+        try:
+            transcript = transcribe(
+                audio_path,
+                on_progress=lambda pct, detail: None,
+            )
+        except Exception as exc:  # non-fatal: any whisper/model error skips captions
+            yield _progress(video_id, "transcript", "skipped", 100, f"skipped: {exc}")
+        else:
+            yield _progress(
+                video_id,
+                "transcript",
+                "done",
+                100,
+                f"{len(transcript.segments)} cues, {transcript.language}",
+            )
 
     # Stage 7 — upload artifacts
     yield _progress(video_id, "upload", "running", 0, "writing HLS + MP4 + poster to storage")

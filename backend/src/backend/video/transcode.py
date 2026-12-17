@@ -168,6 +168,33 @@ def extract_poster(src: Path, out_path: Path, probe: VideoProbe) -> Path:
     return out_path
 
 
+def extract_audio_wav(src: Path, out_path: Path) -> Path:
+    """Decode audio to 16 kHz mono PCM WAV — Whisper's native input format.
+
+    We route audio through ffmpeg (which we already depend on) instead of
+    faster-whisper's PyAV path: the PyAV bundled with some transitive deps
+    is older than 12.0 and rejects the `metadata_errors` kwarg that
+    faster-whisper passes. A WAV path removes that whole dependency surface.
+    """
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    args = [
+        ffmpeg_path(),
+        "-hide_banner",
+        "-loglevel", "warning",
+        "-nostdin",
+        "-y",
+        "-i", str(src),
+        "-vn",                 # no video
+        "-ac", "1",            # mono
+        "-ar", "16000",        # 16 kHz
+        "-f", "wav",
+        "-acodec", "pcm_s16le",
+        str(out_path),
+    ]
+    _run_ffmpeg(args)
+    return out_path
+
+
 def _applicable_rungs(probe: VideoProbe) -> list[tuple[str, int, int, int, int]]:
     rungs = [rung for rung in _LADDER if rung[2] <= probe.height + 16]
     return rungs or [_LADDER[0]]
