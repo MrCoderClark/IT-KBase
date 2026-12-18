@@ -1,11 +1,14 @@
 import { notFound } from "next/navigation";
 import { FileVideo, Play } from "lucide-react";
 import { UserAvatar } from "@/components/kb/user-avatar";
-import { canReadArticle } from "@/lib/auth/policy";
+import { can, canReadArticle } from "@/lib/auth/policy";
 import { getSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { getCourseContextForArticle } from "@/lib/courses/context";
+import { getEngagementSummary } from "@/lib/videos/engagement-queries";
 import { CoursePlaylist } from "./course-playlist";
+import { VideoComments } from "./video-comments";
+import { VideoLikeButton } from "./video-like-button";
 import { VideoPlayer } from "./video-player";
 import { VideoProgress } from "./video-progress";
 import { VideoRetryButton } from "./video-retry-button";
@@ -75,7 +78,11 @@ export async function VideoArticleView({
     year: "numeric",
   });
 
-  const courseContext = await getCourseContextForArticle(article.id, session.userId, courseSlug);
+  const [courseContext, engagement] = await Promise.all([
+    getCourseContextForArticle(article.id, session.userId, courseSlug),
+    getEngagementSummary(article.video.id, session.userId),
+  ]);
+  const viewerIsAdmin = can(session.role, "admin.manage");
 
   return (
     <div className="mx-auto w-full max-w-[1200px] px-6 py-6">
@@ -112,6 +119,17 @@ export async function VideoArticleView({
                 videoId={article.video.id}
                 hasCaptions={Boolean(article.video.captionsKey)}
               />
+              <div className="flex items-center justify-between gap-3">
+                <VideoLikeButton
+                  videoId={article.video.id}
+                  initialLiked={engagement.userLiked}
+                  initialCount={engagement.likeCount}
+                  canLike
+                />
+                <a href="#comments" className="text-[12px] text-fg-muted hover:text-accent">
+                  {engagement.commentCount} {engagement.commentCount === 1 ? "comment" : "comments"}
+                </a>
+              </div>
               {!article.video.captionsKey ? (
                 <p className="text-[12px] text-fg-muted">
                   No captions or transcript were generated for this video (the audio may be silent,
@@ -155,6 +173,15 @@ export async function VideoArticleView({
 
           {article.video.status === "ready" && article.video.captionsKey ? (
             <VideoTranscript videoId={article.video.id} />
+          ) : null}
+
+          {article.video.status === "ready" ? (
+            <VideoComments
+              videoId={article.video.id}
+              viewerId={session.userId}
+              viewerIsAdmin={viewerIsAdmin}
+              commentCount={engagement.commentCount}
+            />
           ) : null}
         </section>
 
