@@ -8,11 +8,13 @@ from __future__ import annotations
 
 import os
 import shutil
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from tempfile import mkdtemp
 
 from backend.storage import StorageError, download_object, key_allowed, put_object
+from backend.video.chapters import detect_chapters
 from backend.video.probe import ProbeError, probe
 from backend.video.transcode import (
     HlsOutput,
@@ -22,7 +24,7 @@ from backend.video.transcode import (
     transcode_download_mp4,
     transcode_hls,
 )
-from backend.video.whisper import TranscriptResult, transcribe
+from backend.video.whisper import TranscriptResult, transcribe_stream
 
 
 def run_video_job(
@@ -115,7 +117,8 @@ def _run(
     # Stage 6 — Whisper transcript (non-fatal: a failure here leaves the video
     # watchable, just without captions). We decode audio to 16 kHz mono WAV
     # with ffmpeg first and hand that to Whisper, which sidesteps PyAV's
-    # `metadata_errors` kwarg incompatibility.
+    # `metadata_errors` kwarg incompatibility. We consume the whisper stream
+    # so the SSE caller sees real percent progress per segment.
     yield _progress(video_id, "transcript", "running", 0, "decoding audio for Whisper")
     transcript: TranscriptResult | None = None
     audio_path = work / "audio.wav"
@@ -124,11 +127,38 @@ def _run(
     except TranscodeError as exc:
         yield _progress(video_id, "transcript", "skipped", 100, f"audio decode failed: {exc}")
     else:
+        yield _progress(video_id, "transcript", "running", 1, "loading Whisper model")
         try:
-            transcript = transcribe(
-                audio_path,
-                on_progress=lambda pct, detail: None,
-            )
+            duration = 0.0
+            language = "en"
+            cue_count = 0
+            last_pct = 1
+            # Throttle: at most one update per second of wall-clock so neither
+            # Redis nor the browser gets spammed on long transcripts.
+            last_emit = time.monotonic()
+            for event_type, payload in transcribe_stream(audio_path):
+                if event_type == "start":
+                    info = payload  # type: ignore[assignment]
+                    duration = float(info["duration"])  # type: ignore[index]
+                    language = str(info["language"])  # type: ignore[index]
+                elif event_type == "segment":
+                    cue_count += 1
+                    pct = 2
+                    if duration > 0:
+                        pct = max(2, min(99, int(payload.end / duration * 100)))  # type: ignore[attr-defined]
+                    now = time.monotonic()
+                    if pct > last_pct and (pct >= last_pct + 2 or now - last_emit >= 1.0):
+                        last_pct = pct
+                        last_emit = now
+                        yield _progress(
+                            video_id,
+                            "transcript",
+                            "running",
+                            pct,
+                            f"{cue_count} cues · {language}",
+                        )
+                elif event_type == "done":
+                    transcript = payload  # type: ignore[assignment]
         except Exception as exc:  # non-fatal: any whisper/model error skips captions
             yield _progress(video_id, "transcript", "skipped", 100, f"skipped: {exc}")
         else:
@@ -137,7 +167,7 @@ def _run(
                 "transcript",
                 "done",
                 100,
-                f"{len(transcript.segments)} cues, {transcript.language}",
+                f"{len(transcript.segments) if transcript else 0} cues, {language}",
             )
 
     # Stage 7 — upload artifacts
@@ -150,6 +180,8 @@ def _run(
         return
     yield _progress(video_id, "upload", "done", 100, "artifacts uploaded")
 
+    chapters = detect_chapters(transcript.segments) if transcript is not None else []
+
     yield {
         "event": "ready",
         "data": {
@@ -160,6 +192,7 @@ def _run(
             "videoCodec": meta.video_codec,
             "audioCodec": meta.audio_codec,
             "container": meta.container,
+            "chapters": chapters,
             **uploaded,
         },
     }

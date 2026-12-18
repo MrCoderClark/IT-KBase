@@ -27,6 +27,7 @@ export type VideoProgressEvent =
         posterKey: string;
         captionsKey: string | null;
         transcriptKey: string | null;
+        chapters: { t: number; title: string }[];
       };
     }
   | { type: "failed"; data: { videoId: string; code: string; message: string } };

@@ -92,5 +92,6 @@ function terminalReadyPayload(id: string): ReadyData {
     posterKey: "",
     captionsKey: null,
     transcriptKey: null,
+    chapters: [],
   };
 }
