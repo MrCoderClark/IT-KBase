@@ -168,6 +168,7 @@ async function persistReady(
       posterKey: data.posterKey,
       captionsKey: data.captionsKey ?? null,
       transcriptKey: data.transcriptKey ?? null,
+      chapters: data.chapters ?? [],
       errorMessage: null,
     },
   });

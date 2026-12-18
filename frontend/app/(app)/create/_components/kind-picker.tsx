@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FileText, Video as VideoIcon } from "lucide-react";
 import {
@@ -14,32 +13,21 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 
-const STORAGE_KEY = "techbase.create.defaultKind";
-
 /**
- * Opens on first visit to /create (and anytime /create is loaded without
- * ?kind=article). Lets the author pick Article or Video. The choice is stored
- * in localStorage so a repeat visit from the sidebar's "New Article" link
- * skips the modal for that kind; a small "Change kind" link in the header
- * brings it back.
+ * Opens on every visit to /create unless the URL is /create?kind=article
+ * (which skips the modal and lands directly on the article editor).
+ * Lets the author pick Article or Video; the choice is NOT remembered — a
+ * sticky preference was surprising when authors wanted the other kind later.
  */
 export function CreateKindPicker({ autoOpen }: { autoOpen: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    if (!autoOpen) return;
-    const stored = typeof window !== "undefined" ? window.localStorage.getItem(STORAGE_KEY) : null;
-    if (stored === "article") return; // user already chose; land on the article editor
-    setOpen(true);
+    setOpen(autoOpen);
   }, [autoOpen]);
 
   const choose = (kind: "article" | "video") => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, kind);
-    } catch {
-      // storage disabled; fine
-    }
     if (kind === "video") {
       router.push("/create/video");
       return;
@@ -120,21 +108,3 @@ function KindCard({
   );
 }
 
-/** Small link rendered in the editor header to re-open the picker. */
-export function ChangeKindLink() {
-  return (
-    <Link
-      href="/create"
-      onClick={() => {
-        try {
-          window.localStorage.removeItem(STORAGE_KEY);
-        } catch {
-          // storage disabled; fine
-        }
-      }}
-      className="text-[12px] font-medium text-fg-muted underline-offset-2 hover:text-accent hover:underline"
-    >
-      Change kind
-    </Link>
-  );
-}

@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { getCourseContextForArticle } from "@/lib/courses/context";
 import { getEngagementSummary } from "@/lib/videos/engagement-queries";
 import { CoursePlaylist } from "./course-playlist";
+import { VideoChapters } from "./video-chapters";
 import { VideoComments } from "./video-comments";
 import { VideoLikeButton } from "./video-like-button";
 import { VideoPlayer } from "./video-player";
@@ -58,6 +59,7 @@ export async function VideoArticleView({
           videoCodec: true,
           captionsKey: true,
           transcriptKey: true,
+          chapters: true,
           errorMessage: true,
           createdAt: true,
         },
@@ -171,6 +173,14 @@ export async function VideoArticleView({
             </section>
           ) : null}
 
+          {article.video.status === "ready" ? (
+            <VideoChapters
+              videoId={article.video.id}
+              chapters={toChapterList(article.video.chapters)}
+              canEdit={session.userId === article.author.id || viewerIsAdmin}
+            />
+          ) : null}
+
           {article.video.status === "ready" && article.video.captionsKey ? (
             <VideoTranscript videoId={article.video.id} />
           ) : null}
@@ -250,6 +260,9 @@ export async function VideoArticleView({
                 <StepDot done={Boolean(article.video.captionsKey)} /> Whisper transcript
               </li>
               <li className="flex items-center gap-2">
+                <StepDot done={toChapterList(article.video.chapters).length > 0} /> Chapters
+              </li>
+              <li className="flex items-center gap-2">
                 <StepDot done={Boolean(courseContext)} />{" "}
                 {courseContext ? (
                   <>In course: <span className="text-fg">{courseContext.courseTitle}</span></>
@@ -305,6 +318,21 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
   return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
+}
+
+function toChapterList(raw: unknown): { t: number; title: string }[] {
+  if (!Array.isArray(raw)) return [];
+  const out: { t: number; title: string }[] = [];
+  for (const entry of raw) {
+    if (entry && typeof entry === "object") {
+      const t = Number((entry as { t?: unknown }).t);
+      const title = (entry as { title?: unknown }).title;
+      if (Number.isFinite(t) && typeof title === "string" && title.trim()) {
+        out.push({ t: Math.max(0, Math.floor(t)), title });
+      }
+    }
+  }
+  return out;
 }
 
 function formatDuration(seconds: number): string {

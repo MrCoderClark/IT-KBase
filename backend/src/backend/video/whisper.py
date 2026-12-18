@@ -6,6 +6,16 @@ that straight to `model.transcribe(array, ...)`, which skips faster-whisper's
 PyAV decoding path entirely — that path currently fails on this environment
 with `open() got an unexpected keyword argument 'metadata_errors'`.
 
+Public surface:
+  transcribe_stream(path) -> Iterator yielding ("start", info_dict)
+                                            ("segment", TranscriptSegment)
+                                            ("done", TranscriptResult)
+  The caller uses the "start" event to learn `duration` for a progress bar,
+  the "segment" events to update progress (segment.end / duration), and the
+  "done" event to get the final VTT / plain / segment list.
+
+  transcribe(path) remains as a convenience that drains the stream.
+
 The model is loaded once and cached on the module so repeated jobs don't pay
 the load cost. CPU + int8 by default; override via env.
 """
@@ -14,7 +24,7 @@ from __future__ import annotations
 
 import os
 import wave
-from collections.abc import Callable
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -43,14 +53,15 @@ class TranscriptResult:
     plain: str
 
 
-def transcribe(
-    media_path: Path,
-    on_progress: Callable[[int, str], None] | None = None,
-) -> TranscriptResult:
-    """Transcribe a media file. Returns VTT + plain text + segment list.
+def transcribe_stream(media_path: Path) -> Iterator[tuple[str, object]]:
+    """Stream Whisper segments so the caller can emit granular progress.
 
-    `on_progress(percent, detail)` is called as segments stream in. `percent`
-    is best-effort from the segment end time against the known duration.
+    Yields, in order:
+      ("start",   {"duration": float, "language": str})   — once
+      ("segment", TranscriptSegment)                       — zero or more
+      ("done",    TranscriptResult)                        — once, at the end
+
+    Any exception from faster-whisper is wrapped as TranscribeError.
     """
     try:
         from faster_whisper import WhisperModel  # heavy import, lazy
@@ -60,16 +71,11 @@ def transcribe(
         ) from exc
 
     model = _get_model(WhisperModel)
-    if on_progress:
-        on_progress(0, "loading audio")
 
     try:
         audio = _load_wav_mono_16k(media_path)
     except Exception as exc:
         raise TranscribeError(f"could not read WAV {media_path.name}: {exc}") from exc
-
-    if on_progress:
-        on_progress(0, "running model")
 
     try:
         segments_iter, info = model.transcribe(
@@ -83,32 +89,42 @@ def transcribe(
 
     duration = float(info.duration or 0.0) or 1.0
     language = info.language or "en"
+    yield ("start", {"duration": duration, "language": language})
+
     segments: list[TranscriptSegment] = []
-    last_pct = 0
     for segment in segments_iter:
         text = (segment.text or "").strip()
         if not text:
             continue
-        segments.append(
-            TranscriptSegment(start=float(segment.start), end=float(segment.end), text=text)
-        )
-        if on_progress:
-            pct = min(99, int(segment.end / duration * 100))
-            if pct > last_pct:
-                last_pct = pct
-                on_progress(pct, f"{len(segments)} cues")
+        seg = TranscriptSegment(start=float(segment.start), end=float(segment.end), text=text)
+        segments.append(seg)
+        yield ("segment", seg)
 
-    vtt = _render_vtt(segments)
-    plain = _render_plain(segments)
-    if on_progress:
-        on_progress(100, f"{len(segments)} cues, {language}")
-    return TranscriptResult(
-        language=language,
-        duration=duration,
-        segments=segments,
-        vtt=vtt,
-        plain=plain,
+    yield (
+        "done",
+        TranscriptResult(
+            language=language,
+            duration=duration,
+            segments=segments,
+            vtt=_render_vtt(segments),
+            plain=_render_plain(segments),
+        ),
     )
+
+
+def transcribe(media_path: Path) -> TranscriptResult:
+    """Convenience wrapper that drains the stream and returns the final result.
+
+    Kept for callers that don't care about streaming progress (tests, CLI).
+    The video pipeline uses `transcribe_stream` directly.
+    """
+    result: TranscriptResult | None = None
+    for event_type, payload in transcribe_stream(media_path):
+        if event_type == "done":
+            result = payload  # type: ignore[assignment]
+    if result is None:
+        raise TranscribeError("transcribe_stream ended without a 'done' event")
+    return result
 
 
 # --- internals -------------------------------------------------------------
