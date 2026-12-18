@@ -13,7 +13,7 @@ export default function ArticlePage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ notice?: string; e?: string }>;
+  searchParams: Promise<{ notice?: string; e?: string; course?: string }>;
 }) {
   return (
     <Suspense
@@ -31,15 +31,15 @@ async function KindRouter({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ notice?: string; e?: string }>;
+  searchParams: Promise<{ notice?: string; e?: string; course?: string }>;
 }) {
-  const { slug } = await params;
+  const [{ slug }, resolvedSearch] = await Promise.all([params, searchParams]);
   const kindRow = await prisma.article.findUnique({
     where: { slug },
     select: { kind: true },
   });
   if (kindRow?.kind === "video") {
-    return <VideoArticleView slug={slug} />;
+    return <VideoArticleView slug={slug} courseSlug={resolvedSearch.course} />;
   }
   return <ArticleView params={params} searchParams={searchParams} />;
 }

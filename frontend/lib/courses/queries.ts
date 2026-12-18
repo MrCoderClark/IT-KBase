@@ -138,13 +138,13 @@ export async function searchAddableArticles(
   });
   const excludeIds = existing.map((e) => e.articleId);
 
+  const visibility = isAdmin
+    ? {}
+    : { OR: [{ status: "published" as const }, { authorId: viewerUserId }] };
   const rows = await prisma.article.findMany({
     where: {
       id: { notIn: excludeIds.length ? excludeIds : undefined },
-      OR: [
-        { status: "published" },
-        ...(isAdmin ? [{}] : [{ authorId: viewerUserId }]),
-      ],
+      ...visibility,
       ...(q ? { title: { contains: q, mode: "insensitive" as const } } : {}),
     },
     orderBy: { updatedAt: "desc" },

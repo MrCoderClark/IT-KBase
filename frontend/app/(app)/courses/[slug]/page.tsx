@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, FileText, Play } from "lucide-react";
+import { Check, ChevronLeft, Circle, FileText, Play } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { can } from "@/lib/auth/policy";
 import { getSession } from "@/lib/auth/session";
 import { getCourseBySlug } from "@/lib/courses/queries";
-import { CourseItemsEditor } from "../_components/course-items-editor";
+import { prisma } from "@/lib/db";
+import { cn } from "@/lib/utils";
+import { CourseAddItemButton, CourseItemRowControls } from "../_components/course-items-editor";
 import { DeleteCourseButton } from "../_components/delete-course-button";
 
 export default async function CourseDetailPage({
@@ -16,6 +19,19 @@ export default async function CourseDetailPage({
   const course = await getCourseBySlug(slug);
   if (!course) notFound();
   const canEdit = Boolean(session && can(session.role, "article.create"));
+
+  const progress = session
+    ? await prisma.courseProgress.findUnique({
+        where: { courseId_userId: { courseId: course.id, userId: session.userId } },
+        select: { completedIds: true, lastItemId: true },
+      })
+    : null;
+  const completedIds = new Set(progress?.completedIds ?? []);
+  const completedCount = course.items.filter((i) => completedIds.has(i.id)).length;
+  const pct = course.items.length === 0 ? 0 : Math.round((completedCount / course.items.length) * 100);
+  const resumeItem =
+    (progress?.lastItemId ? course.items.find((i) => i.id === progress.lastItemId) : null) ??
+    course.items[0] ?? null;
 
   return (
     <div className="mx-auto w-full max-w-[1000px] px-6 py-6">
@@ -41,6 +57,37 @@ export default async function CourseDetailPage({
         ) : null}
       </header>
 
+      {session && course.items.length > 0 && resumeItem ? (
+        <section className="mb-5 flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-3 text-[12px] text-fg-muted">
+              <span>Your progress</span>
+              <span className="tabular-nums">
+                {completedCount}/{course.items.length} · {pct}%
+              </span>
+            </div>
+            <div
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={pct}
+              className="mt-2 h-1.5 overflow-hidden rounded-full bg-canvas"
+            >
+              <div
+                className="h-full rounded-full bg-accent transition-[width] duration-300"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+          </div>
+          <Link
+            href={`/kb/${resumeItem.article.slug}?course=${course.slug}`}
+            className={cn(buttonVariants({ size: "sm" }), "shrink-0")}
+          >
+            <Play size={13} aria-hidden /> {progress?.lastItemId ? "Resume" : "Start course"}
+          </Link>
+        </section>
+      ) : null}
+
       <section>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-[13px] font-semibold uppercase tracking-wide text-fg-muted">
@@ -59,6 +106,13 @@ export default async function CourseDetailPage({
                 <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-accent/10 text-[11px] font-semibold text-accent tabular-nums">
                   {idx + 1}
                 </span>
+                <span className="shrink-0" aria-label={completedIds.has(item.id) ? "Completed" : "Not completed"}>
+                  {completedIds.has(item.id) ? (
+                    <Check size={14} className="text-success" aria-hidden />
+                  ) : (
+                    <Circle size={14} className="text-fg-subtle" aria-hidden />
+                  )}
+                </span>
                 {item.article.kind === "video" ? (
                   <Play size={14} aria-hidden className="shrink-0 text-fg-subtle" />
                 ) : (
@@ -66,7 +120,7 @@ export default async function CourseDetailPage({
                 )}
                 <div className="min-w-0 flex-1">
                   <Link
-                    href={`/kb/${item.article.slug}`}
+                    href={`/kb/${item.article.slug}?course=${course.slug}`}
                     className="line-clamp-1 text-[14px] font-medium text-fg hover:text-accent"
                   >
                     {item.article.title}
@@ -81,7 +135,7 @@ export default async function CourseDetailPage({
                   </span>
                 ) : null}
                 {canEdit ? (
-                  <CourseItemsEditor.RowControls
+                  <CourseItemRowControls
                     itemId={item.id}
                     canMoveUp={idx > 0}
                     canMoveDown={idx < course.items.length - 1}
@@ -94,7 +148,7 @@ export default async function CourseDetailPage({
 
         {canEdit ? (
           <div className="mt-4">
-            <CourseItemsEditor.AddButton courseId={course.id} />
+            <CourseAddItemButton courseId={course.id} />
           </div>
         ) : null}
       </section>

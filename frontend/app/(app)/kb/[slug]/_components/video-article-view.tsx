@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
-import { Clock, FileVideo, Play } from "lucide-react";
+import { FileVideo, Play } from "lucide-react";
 import { UserAvatar } from "@/components/kb/user-avatar";
 import { canReadArticle } from "@/lib/auth/policy";
 import { getSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
+import { getCourseContextForArticle } from "@/lib/courses/context";
+import { CoursePlaylist } from "./course-playlist";
 import { VideoPlayer } from "./video-player";
 import { VideoProgress } from "./video-progress";
 import { VideoRetryButton } from "./video-retry-button";
@@ -16,7 +18,13 @@ import { VideoTranscript } from "./video-transcript";
  * `<video>` element wiring and source proxy come in phase 1b; HLS + player
  * chrome + chapters + transcript come in phases 2–3.
  */
-export async function VideoArticleView({ slug }: { slug: string }) {
+export async function VideoArticleView({
+  slug,
+  courseSlug,
+}: {
+  slug: string;
+  courseSlug?: string;
+}) {
   const session = await getSession();
   if (!session) notFound();
 
@@ -66,6 +74,8 @@ export async function VideoArticleView({ slug }: { slug: string }) {
     day: "numeric",
     year: "numeric",
   });
+
+  const courseContext = await getCourseContextForArticle(article.id, session.userId, courseSlug);
 
   return (
     <div className="mx-auto w-full max-w-[1200px] px-6 py-6">
@@ -149,6 +159,8 @@ export async function VideoArticleView({ slug }: { slug: string }) {
         </section>
 
         <aside className="flex flex-col gap-3">
+          {courseContext ? <CoursePlaylist context={courseContext} /> : null}
+
           <div className="rounded-xl border border-border bg-surface p-4">
             <h2 className="text-[13px] font-semibold text-fg">Video details</h2>
             <dl className="mt-3 grid grid-cols-1 gap-2 text-[12px]">
@@ -211,7 +223,12 @@ export async function VideoArticleView({ slug }: { slug: string }) {
                 <StepDot done={Boolean(article.video.captionsKey)} /> Whisper transcript
               </li>
               <li className="flex items-center gap-2">
-                <Clock size={11} aria-hidden /> Courses + playlist (phase 4)
+                <StepDot done={Boolean(courseContext)} />{" "}
+                {courseContext ? (
+                  <>In course: <span className="text-fg">{courseContext.courseTitle}</span></>
+                ) : (
+                  <>Not in a course</>
+                )}
               </li>
             </ol>
           </div>
