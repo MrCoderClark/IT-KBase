@@ -64,14 +64,16 @@ def detect_chapters(
     # 3. Emit {t, title}. First chapter normalized to t=0.
     out: list[dict] = []
     for k, start_i in enumerate(cuts):
-        t = 0 if k == 0 else int(round(pts[start_i].start))
+        t = 0 if k == 0 else round(pts[start_i].start)
         title = _title_from(pts[start_i].text, title_word_count)
         out.append({"t": t, "title": title})
     return out
 
 
 def _title_from(text: str, words: int) -> str:
-    cleaned = text.strip().strip(".,:;!?\"'()[]{}—–-")
+    # Strip surrounding punctuation including em-dash (U+2014) and en-dash
+    # (U+2013) that Whisper tends to place at segment boundaries.
+    cleaned = text.strip().strip(".,:;!?\"'()[]{}\u2014\u2013-")
     tokens = cleaned.split()
     if not tokens:
         return "Chapter"
