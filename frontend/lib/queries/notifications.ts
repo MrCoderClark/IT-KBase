@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 
 export type NotificationItem = {
   id: string;
-  kind: "ingestion_complete" | "review_requested" | "mention";
+  kind: "ingestion_complete" | "review_requested" | "mention" | "comment_reply";
   title: string;
   body: string | null;
   href: string | null;
@@ -14,6 +14,7 @@ const KIND_LABEL: Record<NotificationItem["kind"], string> = {
   ingestion_complete: "Import",
   review_requested: "Review",
   mention: "Mention",
+  comment_reply: "Reply",
 };
 
 export function notificationKindLabel(kind: NotificationItem["kind"]): string {

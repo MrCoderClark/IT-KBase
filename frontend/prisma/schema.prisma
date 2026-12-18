@@ -161,6 +161,7 @@ enum NotificationKind {
   ingestion_complete
   review_requested
   mention
+  comment_reply
 
   @@schema("public")
 }
@@ -188,6 +189,7 @@ model User {
   collections    Collection[]     @relation("CollectionOwner")
   videoWatches   VideoWatch[]
   videoLikes     VideoLike[]
+  videoComments  VideoComment[]
   courseProgress CourseProgress[]
 
   @@schema("public")
@@ -672,6 +674,7 @@ model Video {
 
   watches  VideoWatch[]
   likesRel VideoLike[]
+  comments VideoComment[]
 
   @@index([status])
   @@schema("public")
@@ -702,6 +705,26 @@ model VideoLike {
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([videoId, userId])
+  @@schema("public")
+}
+
+model VideoComment {
+  id        String    @id @default(cuid())
+  videoId   String
+  authorId  String
+  parentId  String?
+  body      String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  video   Video          @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  author  User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent  VideoComment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies VideoComment[] @relation("CommentReplies")
+
+  @@index([videoId, createdAt])
+  @@index([parentId])
   @@schema("public")
 }
 
