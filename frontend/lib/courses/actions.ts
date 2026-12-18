@@ -163,3 +163,61 @@ export async function moveCourseItem(
   revalidatePath(`/courses/${current.course.slug}`);
   return { ok: true, data: null };
 }
+
+// --- learner-side progress -------------------------------------------------
+
+async function requireSession(): Promise<AuthGate> {
+  const session = await getSession();
+  if (!session) return { ok: false, error: "Sign in to continue." };
+  return { ok: true, session };
+}
+
+/** Mark the given course item as completed for the current user and record it
+ *  as the last-visited item so a resume affordance can land them back here. */
+export async function markCourseItemComplete(
+  courseId: string,
+  itemId: string,
+): Promise<ActionResult> {
+  const gate = await requireSession();
+  if (!gate.ok) return { ok: false, error: gate.error };
+  const userId = gate.session.userId;
+
+  const item = await prisma.courseItem.findFirst({
+    where: { id: itemId, courseId },
+    select: { id: true, course: { select: { slug: true } } },
+  });
+  if (!item) return { ok: false, error: "Item not found in this course." };
+
+  const existing = await prisma.courseProgress.findUnique({
+    where: { courseId_userId: { courseId, userId } },
+    select: { completedIds: true },
+  });
+  const nextIds = Array.from(new Set([...(existing?.completedIds ?? []), itemId]));
+
+  await prisma.courseProgress.upsert({
+    where: { courseId_userId: { courseId, userId } },
+    create: { courseId, userId, completedIds: nextIds, lastItemId: itemId },
+    update: { completedIds: nextIds, lastItemId: itemId },
+  });
+
+  revalidatePath(`/courses/${item.course.slug}`);
+  return { ok: true, data: null };
+}
+
+/** Record this item as the user's current position in the course without
+ *  marking it complete (called on page visit for the resume affordance). */
+export async function setCurrentCourseItem(
+  courseId: string,
+  itemId: string,
+): Promise<ActionResult> {
+  const gate = await requireSession();
+  if (!gate.ok) return { ok: false, error: gate.error };
+  const userId = gate.session.userId;
+
+  await prisma.courseProgress.upsert({
+    where: { courseId_userId: { courseId, userId } },
+    create: { courseId, userId, completedIds: [], lastItemId: itemId },
+    update: { lastItemId: itemId },
+  });
+  return { ok: true, data: null };
+}

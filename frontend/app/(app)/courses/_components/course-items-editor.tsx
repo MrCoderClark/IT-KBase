@@ -16,12 +16,7 @@ import {
   removeCourseItem,
 } from "@/lib/courses/actions";
 
-export const CourseItemsEditor = {
-  RowControls,
-  AddButton,
-};
-
-function RowControls({
+export function CourseItemRowControls({
   itemId,
   canMoveUp,
   canMoveDown,
@@ -99,7 +94,7 @@ function IconButton({
 
 type AddableArticle = { id: string; slug: string; title: string; kind: "article" | "video" };
 
-function AddButton({ courseId }: { courseId: string }) {
+export function CourseAddItemButton({ courseId }: { courseId: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
