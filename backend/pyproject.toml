@@ -99,6 +99,11 @@ filterwarnings = [
     # until fastapi[standard] pins httpx2 itself; remove this filter when that
     # happens.
     "ignore::starlette.exceptions.StarletteDeprecationWarning",
+    # The inngest SDK still uses pydantic v1 class-based `config`, which fires
+    # a PydanticDeprecatedSince20 warning (a DeprecationWarning subclass) at
+    # import time, attributed to the inngest module via stacklevel. Drop this
+    # filter when inngest-python migrates to ConfigDict.
+    "ignore::DeprecationWarning:inngest.*",
 ]
 
 [dependency-groups]

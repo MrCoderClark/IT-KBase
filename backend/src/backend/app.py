@@ -128,6 +128,12 @@ def create_app() -> FastAPI:
     # Mounted after the auth-gated routers because Inngest requests are
     # authenticated via signing key in production, not our HMAC assertion.
     inngest.fast_api.serve(app, inngest_client, inngest_functions)
+    # Hide the Inngest routes from the OpenAPI schema. They're an SDK-to-SDK
+    # RPC surface, not business API; leaving them in triggers drift against
+    # frontend/lib/api/openapi.json without any typed-client benefit.
+    for route in app.routes:
+        if getattr(route, "path", "").startswith("/api/inngest"):
+            route.include_in_schema = False  # type: ignore[attr-defined]
 
     return app
 
