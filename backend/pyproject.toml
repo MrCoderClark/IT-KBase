@@ -25,6 +25,7 @@ dependencies = [
     "opentelemetry-api>=1.27.0",
     "opentelemetry-sdk>=1.27.0",
     "opentelemetry-exporter-otlp-proto-http>=1.27.0",
+    "inngest>=0.5.21",
 ]
 
 [tool.uv.sources]

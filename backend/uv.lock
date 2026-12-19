@@ -102,6 +102,7 @@ dependencies = [
     { name = "boto3" },
     { name = "fastapi", extra = ["standard"] },
     { name = "faster-whisper" },
+    { name = "inngest" },
     { name = "numpy" },
     { name = "opentelemetry-api" },
     { name = "opentelemetry-exporter-otlp-proto-http" },
@@ -126,6 +127,7 @@ requires-dist = [
     { name = "boto3", specifier = ">=1.35.0" },
     { name = "fastapi", extras = ["standard"], specifier = ">=0.143.0" },
     { name = "faster-whisper", specifier = ">=1.0.3" },
+    { name = "inngest", specifier = ">=0.5.21" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "opentelemetry-api", specifier = ">=1.27.0" },
     { name = "opentelemetry-exporter-otlp-proto-http", specifier = ">=1.27.0" },
@@ -1279,12 +1281,36 @@ wheels = [
 ]
 
 [[package]]
+name = "inngest"
+version = "0.5.21"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "httpx" },
+    { name = "jcs" },
+    { name = "pydantic" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/6c/12/e36e8c8689cb6c4296bac1a5b2cbe7669811f76a55b3d3673fab70276055/inngest-0.5.21.tar.gz", hash = "sha256:1425df5095063aa315d09fa4b8ef832220ec83b3d039a2bc8107813ce11c80c2", size = 186926, upload-time = "2026-12-18T16:42:40.247Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/8b/b5/c640526dcaccf55cafa5f9332b18c12fb78ba3b4e9d8ea6446b2bb7e8872/inngest-0.5.21-py3-none-any.whl", hash = "sha256:624a4f8b9252b0f883469e3bdc5ecd6db71e19c92a89fdadab171ae115bbca33", size = 250880, upload-time = "2026-12-18T16:42:38.782Z" },
+]
+
+[[package]]
 name = "installer"
 version = "0.7.0"
 source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/05/18/ceeb4e3ab3aa54495775775b38ae42b10a92f42ce42dfa44da684289b8c8/installer-0.7.0.tar.gz", hash = "sha256:a26d3e3116289bb08216e0d0f7d925fcef0b0194eedfa0c944bcaaa106c4b631", size = 474349, upload-time = "2023-03-17T20:39:38.871Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e5/ca/1172b6638d52f2d6caa2dd262ec4c811ba59eee96d54a7701930726bce18/installer-0.7.0-py3-none-any.whl", hash = "sha256:05d1933f0a5ba7d8d6296bb6d5018e7c94fa473ceb10cf198a92ccea19c27b53", size = 453838, upload-time = "2023-03-17T20:39:36.219Z" },
+]
+
+[[package]]
+name = "jcs"
+version = "0.3.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/33/c9/6dc379416691ab9b576b5fd88f14ddb4900376566350a6a1c2e55238d983/jcs-0.3.0.tar.gz", hash = "sha256:92fecdd084a3e2cf896d11fdd5e2c52b6b86996061a3455fb3a4885cf651c6d6", size = 14262, upload-time = "2026-11-06T18:42:23.761Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/52/5b/e767349db2c71dff47d3692c30d780443ba5dfb844b626ef6fd54debc817/jcs-0.3.0-py3-none-any.whl", hash = "sha256:c8e0113e717873f22ea7090cf877eed45a8715997eedc60c18ff789a3e89106d", size = 15790, upload-time = "2026-11-06T18:42:22.618Z" },
 ]
 
 [[package]]

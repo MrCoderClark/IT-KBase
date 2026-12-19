@@ -1,0 +1,32 @@
+# TechBase — Inngest self-hosted dev server (Phase 0)
+#
+# Runs the Inngest binary in dev mode against the two local app endpoints
+# (Next.js + FastAPI). No Postgres / Redis needed in dev mode — the dev
+# server keeps state in memory and loses it on restart, which is fine for
+# the Phase 0 smoke test.
+#
+# Phase 1 will replace this with the production-mode service that uses our
+# existing Postgres + Memurai (Redis) for durable state.
+#
+# Up:   docker compose -f infra/inngest/docker-compose.yml up -d
+# Logs: docker compose -f infra/inngest/docker-compose.yml logs -f
+# Down: docker compose -f infra/inngest/docker-compose.yml down
+# UI:   http://localhost:8288
+services:
+  inngest:
+    image: inngest/inngest:latest
+    container_name: techbase-inngest
+    # `host.docker.internal` resolves to the Windows host where the Next.js
+    # and FastAPI services run (via Docker Desktop's gateway). The two -u
+    # URLs are Inngest "app URLs" — the dev server polls each for the SDK's
+    # registered functions.
+    command: >
+      inngest dev
+      --no-discovery
+      -u http://host.docker.internal:3000/api/inngest
+      -u http://host.docker.internal:8080/api/inngest
+    ports:
+      - "8288:8288"   # dev UI + event ingest + /v1/* API
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
