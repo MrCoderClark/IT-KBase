@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { SessionArticleTable } from "@/components/kb/session-article-table";
 import { ArticleListShell } from "@/components/kb/article-list-shell";
 import { can, listableStatuses } from "@/lib/auth/policy";
@@ -14,11 +15,17 @@ import { getAllArticles, getCategoryIndex } from "@/lib/queries/articles";
  * Prisma query (and FTS when searching). The Prisma query lives inside
  * Suspense so Next.js Cache Components can stream the table.
  */
-export default function AllArticlesPage({
+export default async function AllArticlesPage({
   searchParams,
 }: {
   searchParams: Promise<{ category?: string; status?: string; updated?: string }>;
 }) {
+  // Opt the whole route out of prerender. The inner loader already calls
+  // connection() through getSession(), but OpenTelemetry's auto-instrumentation
+  // generates span IDs with Math.random() while rendering the outer shell, which
+  // trips NEXT_STATIC_GEN_BAILOUT during prerender attempts. Marking the page
+  // itself dynamic silences that log spam.
+  await connection();
   return (
     <Suspense fallback={<TableFallback />}>
       <ArticleTableLoader searchParams={searchParams} />
