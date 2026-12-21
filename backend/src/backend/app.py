@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import inngest.fast_api
 from fastapi import FastAPI
 from opentelemetry.context import attach, detach
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -24,6 +25,8 @@ from backend.api.parse import build_parse_router
 from backend.api.principal import build_principal_router
 from backend.api.video import build_video_router
 from backend.config import get_settings
+from backend.inngest_app.client import inngest_client
+from backend.inngest_app.functions import functions as inngest_functions
 from backend.storage import StorageError, ensure_local_upload_cors
 from backend.telemetry import (
     configure_logging,
@@ -119,6 +122,18 @@ def create_app() -> FastAPI:
     app.include_router(build_ingest_router(principal))
     app.include_router(build_video_router(principal))
     app.include_router(build_assistant_router(principal))
+
+    # Inngest route handler at /api/inngest (Phase 0). The dev server polls
+    # this URL to discover and invoke the Python functions we register.
+    # Mounted after the auth-gated routers because Inngest requests are
+    # authenticated via signing key in production, not our HMAC assertion.
+    inngest.fast_api.serve(app, inngest_client, inngest_functions)
+    # Hide the Inngest routes from the OpenAPI schema. They're an SDK-to-SDK
+    # RPC surface, not business API; leaving them in triggers drift against
+    # frontend/lib/api/openapi.json without any typed-client benefit.
+    for route in app.routes:
+        if getattr(route, "path", "").startswith("/api/inngest"):
+            route.include_in_schema = False  # type: ignore[attr-defined]
 
     return app
 

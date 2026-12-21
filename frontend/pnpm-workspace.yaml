@@ -11,6 +11,8 @@ allowBuilds:
 
 # Prisma still pins deepmerge-ts@7.x; force the GHSA-ggr8-5vv4-36mx fix.
 # Prisma 6.19.3 pulls effect@3.17.x via @prisma/config; force the GHSA-7589-6fvf-x4pw ReDoS fix.
+# inngest@4.28 bundles zod<4.6.6; force the GHSA-mrhx-c7xc-m3w5 memory-exhaustion fix.
 overrides:
   deepmerge-ts: 8.0.2
   effect: ^3.22.1
+  zod: ">=4.6.6"
