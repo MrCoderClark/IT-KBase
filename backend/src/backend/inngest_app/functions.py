@@ -1,9 +1,8 @@
 """Inngest functions — Python / FastAPI side.
 
-Phase 0: a single smoke-test function that responds to ``test/ping`` so we
-can verify the Python app is registered with the Inngest dev server and its
-functions execute end-to-end. Phase 2 will add real ingest-pipeline functions
-alongside it.
+Phase 0: smoke-test (`ping`) to verify registration + step dispatch.
+Phase 1: `video.process` owns the seven-step video pipeline (spec 21).
+Phase 2 will add real ingest-pipeline functions alongside.
 """
 
 from __future__ import annotations
@@ -13,6 +12,7 @@ from typing import Any
 import inngest
 
 from backend.inngest_app.client import inngest_client
+from backend.inngest_app.video import process_video
 from backend.telemetry import get_logger
 
 log = get_logger(__name__)
@@ -42,4 +42,4 @@ async def ping(ctx: inngest.Context) -> dict[str, Any]:
 
 
 # All functions this app exposes to the Inngest fast_api.serve() handler.
-functions: list[inngest.Function] = [ping]
+functions: list[inngest.Function] = [ping, process_video]

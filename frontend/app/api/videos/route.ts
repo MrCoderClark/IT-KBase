@@ -3,6 +3,10 @@ import { getSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { slugifyTitle } from "@/lib/editor/draft";
 import {
+  inngestVideoPipelineEnabled,
+  sendVideoProcessEvent,
+} from "@/lib/inngest/video-trigger";
+import {
   keyOwnedBy,
   safeFileName,
   videoKindOf,
@@ -105,6 +109,8 @@ export async function POST(request: Request): Promise<Response> {
         mimeType,
         // Queue for the ffmpeg pipeline when Redis is available; otherwise the
         // UI still shows the upload and an operator can re-enqueue later.
+        // Inngest path uses the same `queued` status — the Python function
+        // flips to `processing` at the first step boundary.
         status: videoQueueEnabled() ? "queued" : "ready",
       },
       select: { id: true, status: true },
@@ -114,7 +120,16 @@ export async function POST(request: Request): Promise<Response> {
   });
 
   if (result.video.status === "queued") {
-    await enqueueVideoJob(result.video.id, session.userId);
+    if (inngestVideoPipelineEnabled()) {
+      await sendVideoProcessEvent({
+        videoId: result.video.id,
+        userId: session.userId,
+        sourceKey: originalKey,
+        originalName,
+      });
+    } else {
+      await enqueueVideoJob(result.video.id, session.userId);
+    }
   }
 
   return Response.json({
