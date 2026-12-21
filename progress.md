@@ -200,6 +200,18 @@ Next (build): CDN/cache path toward article 1k rps (`16-load.md`), Prometheus go
 
 ---
 
+## 7e. Inngest workflow engine (ADR 0005)
+
+| Phase | Scope | Status |
+|-------|-------|--------|
+| 0 | Self-hosted dev-server docker-compose + TS/Py SDKs wired with smoke `test/ping` functions | ✅ Merged in PR #130 (`feat/inngest-infra`) |
+| 1 | Video pipeline on Inngest: download → probe → transcode_hls → transcode_mp4 → poster → transcript → finalize, with step durability + resume-on-crash, dual-path behind `INNGEST_VIDEO_PIPELINE` (spec 21) | 🟡 in-progress on `feat/inngest-video-pipeline` |
+| 1b | Decommission `TechBase-VideoWorker` + BullMQ `video` queue | ⬜ one week after Phase 1 lands |
+| 2 | Ingest + Assistant pipelines on Inngest, decommission `TechBase-IngestWorker` / `TechBase-AssistantWorker` | ⬜ |
+| 3 | Observability: admin panel for stuck/failed jobs, OTEL wiring, runbook | ⬜ |
+
+---
+
 ## 7d. Snippets (code + notes)
 
 New content kind alongside Article: a lighter object for one-liners, running notes, and multi-file code snippets (snipit.io-style). Private by default; same taxonomy and auth matrix as articles.

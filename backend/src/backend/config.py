@@ -53,6 +53,16 @@ class Settings(BaseSettings):
     # Comma-separated `sv_...` credentials for background jobs.
     service_tokens: str = ""
 
+    # Redis URL for the video-pipeline progress stream (shared with the TS side).
+    # Empty means the publisher no-ops and progress updates do not reach the UI —
+    # Inngest step durability still works, but the in-page percent bar stays idle.
+    redis_url: str = ""
+
+    # Persistent per-video work directory. Each Inngest step reuses the same
+    # folder under `videos/{videoId}/` so a resumed run after a crash finds the
+    # downloaded source and hls output on disk. Missing files are re-downloaded.
+    video_work_dir: str = "./video-work"
+
     @property
     def is_local(self) -> bool:
         return self.env == "local"

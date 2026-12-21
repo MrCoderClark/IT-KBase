@@ -83,6 +83,41 @@ Whenever the next step is git — commit, pull, push, branch, merge, rebase, tag
 
 If several commits are needed (e.g. a feature + an unrelated docs tidy rolled into the same branch per rule 0.2), hand over each one's message separately — don't lump unrelated changes into one commit just to save a round-trip. If uncertain which files belong in which commit, say so and ask before writing the messages.
 
+### 0.5 Production deploy loop (this repo runs as Windows services)
+
+**`localhost:3000` is production.** This repo is installed on the user's own Windows 11 box as a set of Windows services — not a dev environment. A code change is not "shipped" until the right service has been restarted on the new build. Do not propose `pnpm dev` on `:3000`; it collides with the running `TechBase-Web` service and would not reflect the real app anyway.
+
+The services:
+
+- `TechBase-Web` — Next.js `pnpm start` on `:3000`
+- `TechBase-Backend` — FastAPI on `:8080`
+- `TechBase-IngestWorker`, `TechBase-AssistantWorker`, `TechBase-VideoWorker` — BullMQ workers
+- `postgresql-x64-19` (`:5433`), `Memurai` (Redis on `:6379`)
+
+**After a frontend TS change**, propose this and stop (per rule 0.1):
+
+```powershell
+cd D:\Code\aw\it-kbase\frontend
+pnpm exec tsc --noEmit
+pnpm build
+Restart-Service TechBase-Web   # needs an admin shell
+```
+
+**After a backend Python change**, propose this and stop. `uv sync` blocks while the service holds `backend.exe` open, so it has to run between stop and start — not before stop and not after start:
+
+```powershell
+Stop-Service TechBase-Backend
+cd D:\Code\aw\it-kbase\backend
+uv sync                        # skip when only logic changed (no pyproject.toml deps)
+Start-Service TechBase-Backend
+```
+
+If both sides changed, hand over both blocks in order (backend first) in one message.
+
+**Hand over the build / restart block alone and stop.** Do not stack the next step (commit, PR, next feature) on top of it. Wait for the user's verdict (green or paste of the failure) before continuing. The user asked for this explicitly after a `pnpm build` failure; running ahead of the result wastes a round trip when the build fails.
+
+For iteration without touching prod, suggest `$env:PORT="3001"; pnpm dev` on a side port and explicitly call out that `:3000` is prod.
+
 ---
 
 ## 1. What this product is

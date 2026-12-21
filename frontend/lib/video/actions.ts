@@ -3,11 +3,16 @@
 import { getSession } from "@/lib/auth/session";
 import { canReadArticle } from "@/lib/auth/policy";
 import { prisma } from "@/lib/db";
+import {
+  inngestVideoPipelineEnabled,
+  sendVideoProcessEvent,
+} from "@/lib/inngest/video-trigger";
 import { enqueueVideoJob, videoQueueEnabled } from "@/lib/video/queue";
 
 /**
- * Re-enqueue a failed video for the ffmpeg pipeline. Resets status to queued,
- * clears the previous error tail, and pushes a fresh BullMQ job.
+ * Re-queue a failed video for the ffmpeg pipeline. When
+ * INNGEST_VIDEO_PIPELINE is on, re-sends the Python Inngest event
+ * (idempotent by videoId); otherwise re-enqueues on BullMQ.
  */
 export async function retryVideoTranscode(
   videoId: string,
@@ -20,6 +25,8 @@ export async function retryVideoTranscode(
     select: {
       id: true,
       status: true,
+      originalKey: true,
+      originalName: true,
       article: { select: { authorId: true, status: true } },
     },
   });
@@ -39,6 +46,15 @@ export async function retryVideoTranscode(
     data: { status: "queued", errorMessage: null, processingJobId: null },
   });
 
-  await enqueueVideoJob(videoId, video.article.authorId);
+  if (inngestVideoPipelineEnabled()) {
+    await sendVideoProcessEvent({
+      videoId,
+      userId: video.article.authorId,
+      sourceKey: video.originalKey,
+      originalName: video.originalName,
+    });
+  } else {
+    await enqueueVideoJob(videoId, video.article.authorId);
+  }
   return { ok: true };
 }

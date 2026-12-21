@@ -1,13 +1,13 @@
 /**
  * Inngest functions — Next.js side.
  *
- * Phase 0: a single smoke-test function that responds to `test/ping` so we
- * can verify the Next.js app is registered with the Inngest dev server and
- * its functions execute end-to-end. Phase 1 will add the real video pipeline
- * functions alongside it.
+ * Phase 0: smoke-test (`ping`).
+ * Phase 1: video finalize + failure handler (`videoFinalize`,
+ *   `videoOnFailure`) — DB writes for the Python-driven video pipeline.
  */
 
 import { inngest } from "./client";
+import { videoFinalize, videoOnFailure } from "./video-finalize";
 
 export const ping = inngest.createFunction(
   {
@@ -28,4 +28,4 @@ export const ping = inngest.createFunction(
 );
 
 /** All functions this app exposes to the Inngest serve() handler. */
-export const functions = [ping];
+export const functions = [ping, videoFinalize, videoOnFailure];
