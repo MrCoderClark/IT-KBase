@@ -218,10 +218,10 @@ New content kind alongside Article: a lighter object for one-liners, running not
 
 | # | Feature | Status |
 |---|---------|--------|
-| 1 | **Data layer** — `Snippet`, `SnippetFile`, `Collection`, `SnippetTag` models + `SnippetVisibility` enum; migration `20261214120000_add_snippets`; FTS searchVector + triggers; seed (3 collections, 8 realistic IT snippets) | 🟡 in-progress on `feat/snippets` |
-| 2 | **List, view, create, edit** — `/snippets`, `/snippets/new`, `/snippets/[slug]`, `/snippets/[slug]/edit`; multi-file form; language chip per file; copy; visibility (private / library / public) | 🟡 in-progress |
-| 3 | **Collections** — `/collections`, `/collections/[slug]`; create/edit/delete per owner; snippet count badges | 🟡 in-progress |
-| 4 | **Sidebar + Ctrl+K** — Snippets top-level nav (peer of Knowledge Base); All Snippets / New Snippet / Collections children; palette gains Create snippet action and nav entries | 🟡 in-progress |
+| 1 | **Data layer** — `Snippet`, `SnippetFile`, `Collection`, `SnippetTag` models + `SnippetVisibility` enum; migration `20261214120000_add_snippets`; FTS searchVector + triggers; seed (3 collections, 8 realistic IT snippets) | ✅ Merged in #116 |
+| 2 | **List, view, create, edit** — `/snippets`, `/snippets/new`, `/snippets/[slug]`, `/snippets/[slug]/edit`; multi-file form; language chip per file; copy; visibility (private / library / public) | ✅ Merged in #116; row-icon fix in #117 |
+| 3 | **Collections** — `/collections`, `/collections/[slug]`; create/edit/delete per owner; snippet count badges | ✅ Merged in #116 |
+| 4 | **Sidebar + Ctrl+K** — Snippets top-level nav (peer of Knowledge Base); All Snippets / New Snippet / Collections children; palette gains Create snippet action and nav entries | ✅ Merged in #116 |
 
 Later: Snippet FTS inside Ctrl+K search (currently palette searches articles only), AI Assistant retrieval over snippets, import from Gist, syntax highlighting (currently plain monospace — Shiki upgrade would reuse existing code-block pattern).
 

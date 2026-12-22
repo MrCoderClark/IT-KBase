@@ -10,13 +10,15 @@ export type EngagementSummary = {
   likeCount: number;
   userLiked: boolean;
   commentCount: number;
+  /** Average of the latest `positionSeconds` across all watchers, rounded. Null if no one has watched yet. */
+  avgWatchSeconds: number | null;
 };
 
 export async function getEngagementSummary(
   videoId: string,
   viewerUserId?: string,
 ): Promise<EngagementSummary> {
-  const [video, liked, commentCount] = await Promise.all([
+  const [video, liked, commentCount, watchAgg] = await Promise.all([
     prisma.video.findUnique({ where: { id: videoId }, select: { likes: true } }),
     viewerUserId
       ? prisma.videoLike.findUnique({
@@ -25,11 +27,20 @@ export async function getEngagementSummary(
         })
       : Promise.resolve(null),
     prisma.videoComment.count({ where: { videoId, deletedAt: null } }),
+    // `VideoWatch` has one row per (videoId, userId) with the latest
+    // positionSeconds, so a straight AVG is the mean seconds watched per
+    // viewer — exactly what the "Avg Watch Time" card shows in the mock.
+    prisma.videoWatch.aggregate({
+      where: { videoId },
+      _avg: { positionSeconds: true },
+    }),
   ]);
+  const avgRaw = watchAgg._avg.positionSeconds;
   return {
     likeCount: video?.likes ?? 0,
     userLiked: Boolean(liked),
     commentCount,
+    avgWatchSeconds: avgRaw == null ? null : Math.round(avgRaw),
   };
 }
 
