@@ -1,6 +1,14 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FileVideo, Play } from "lucide-react";
+import { ShareLinkButton } from "@/components/kb/share-link-button";
 import { UserAvatar } from "@/components/kb/user-avatar";
+import { VideoAttachmentsEmpty } from "@/components/kb/video-attachments-empty";
+import { VideoAuthorCard } from "@/components/kb/video-author-card";
+import { VideoDownloadButton } from "@/components/kb/video-download-button";
+import { VideoStatsCard } from "@/components/kb/video-stats-card";
+import { VideoTagRow } from "@/components/kb/video-tag-row";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { can, canReadArticle } from "@/lib/auth/policy";
 import { getSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
@@ -16,11 +24,10 @@ import { VideoRetryButton } from "./video-retry-button";
 import { VideoTranscript } from "./video-transcript";
 
 /**
- * Stub video article view (spec 22, phase 1a).
- *
- * Shows the upload metadata and a placeholder for the player. The actual
- * `<video>` element wiring and source proxy come in phase 1b; HLS + player
- * chrome + chapters + transcript come in phases 2–3.
+ * Video article detail view. Lays out to mirror `Docs/mocks/mock-video-app.png`:
+ * player with tag chips + like row underneath, a four-tab content strip
+ * (Overview / Transcript / Attachments / Comments), and a right rail that
+ * surfaces the Course playlist, engagement stats, and primary CTAs.
  */
 export async function VideoArticleView({
   slug,
@@ -39,7 +46,8 @@ export async function VideoArticleView({
       title: true,
       summary: true,
       status: true,
-      author: { select: { id: true, name: true, avatarUrl: true } },
+      views: true,
+      author: { select: { id: true, name: true, avatarUrl: true, role: true } },
       createdAt: true,
       updatedAt: true,
       category: { select: { name: true, slug: true, color: true } },
@@ -85,18 +93,31 @@ export async function VideoArticleView({
     getEngagementSummary(article.video.id, session.userId),
   ]);
   const viewerIsAdmin = can(session.role, "admin.manage");
+  const chapters = toChapterList(article.video.chapters);
+  const canEditChapters = session.userId === article.author.id || viewerIsAdmin;
+  const authorRole = prettyRole(article.author.role);
 
   return (
     <div className="mx-auto w-full max-w-[1200px] px-6 py-6">
       <header className="mb-5">
         <nav aria-label="Breadcrumb" className="mb-2 text-[12px] text-fg-subtle">
-          <span>Knowledge Base</span>
-          <span className="mx-1.5">›</span>
-          <span>Videos</span>
+          <Link href="/kb" className="hover:text-fg">
+            Knowledge Base
+          </Link>
+          <span className="mx-1.5" aria-hidden>
+            ›
+          </span>
+          <Link href="/kb?kind=video" className="hover:text-fg">
+            Videos
+          </Link>
           {article.category ? (
             <>
-              <span className="mx-1.5">›</span>
-              <span>{article.category.name}</span>
+              <span className="mx-1.5" aria-hidden>
+                ›
+              </span>
+              <Link href={`/categories/${article.category.slug}`} className="hover:text-fg">
+                {article.category.name}
+              </Link>
             </>
           ) : null}
         </nav>
@@ -121,6 +142,10 @@ export async function VideoArticleView({
                 videoId={article.video.id}
                 hasCaptions={Boolean(article.video.captionsKey)}
               />
+              <VideoTagRow
+                category={article.category ? { name: article.category.name, slug: article.category.slug } : null}
+                tags={article.tags.map(({ tag }) => ({ name: tag.name, slug: tag.slug }))}
+              />
               <div className="flex items-center justify-between gap-3">
                 <VideoLikeButton
                   videoId={article.video.id}
@@ -138,6 +163,68 @@ export async function VideoArticleView({
                   or the transcriber was unavailable). Retry the pipeline to try again.
                 </p>
               ) : null}
+
+              <Tabs defaultValue="overview" className="mt-2">
+                <TabsList>
+                  <TabsTrigger value="overview">Overview</TabsTrigger>
+                  <TabsTrigger value="transcript">Transcript</TabsTrigger>
+                  <TabsTrigger value="attachments">
+                    Attachments <span className="text-fg-subtle">(0)</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="comments">
+                    Comments <span className="text-fg-subtle">({engagement.commentCount})</span>
+                  </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="overview">
+                  <div className="flex flex-col gap-4">
+                    {article.summary ? (
+                      <p className="text-[14px] leading-6 text-fg">{article.summary}</p>
+                    ) : (
+                      <p className="text-[13px] italic text-fg-muted">
+                        No summary written yet for this video.
+                      </p>
+                    )}
+                    <VideoAuthorCard
+                      name={article.author.name}
+                      avatarUrl={article.author.avatarUrl}
+                      role={authorRole}
+                    />
+                    {chapters.length > 0 || canEditChapters ? (
+                      <VideoChapters
+                        videoId={article.video.id}
+                        chapters={chapters}
+                        canEdit={canEditChapters}
+                      />
+                    ) : null}
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="transcript">
+                  {article.video.captionsKey ? (
+                    <VideoTranscript videoId={article.video.id} />
+                  ) : (
+                    <p className="text-[13px] italic text-fg-muted">
+                      No transcript was generated for this video.
+                    </p>
+                  )}
+                </TabsContent>
+
+                <TabsContent value="attachments">
+                  <VideoAttachmentsEmpty />
+                </TabsContent>
+
+                <TabsContent value="comments">
+                  <div id="comments">
+                    <VideoComments
+                      videoId={article.video.id}
+                      viewerId={session.userId}
+                      viewerIsAdmin={viewerIsAdmin}
+                      commentCount={engagement.commentCount}
+                    />
+                  </div>
+                </TabsContent>
+              </Tabs>
             </>
           ) : (
             <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-xl border border-border bg-[#0B1220] text-white">
@@ -158,45 +245,32 @@ export async function VideoArticleView({
                   <VideoRetryButton videoId={article.video.id} />
                 ) : null}
               </div>
-              {(article.video.status === "queued" || article.video.status === "processing" || article.video.status === "uploading") ? (
+              {(article.video.status === "queued" ||
+                article.video.status === "processing" ||
+                article.video.status === "uploading") ? (
                 <VideoProgress videoId={article.video.id} />
               ) : null}
             </div>
           )}
-
-          {article.summary ? (
-            <section className="rounded-xl border border-border bg-surface p-5">
-              <h2 className="text-[13px] font-semibold uppercase tracking-wide text-fg-muted">
-                Overview
-              </h2>
-              <p className="mt-2 text-[14px] leading-6 text-fg">{article.summary}</p>
-            </section>
-          ) : null}
-
-          {article.video.status === "ready" ? (
-            <VideoChapters
-              videoId={article.video.id}
-              chapters={toChapterList(article.video.chapters)}
-              canEdit={session.userId === article.author.id || viewerIsAdmin}
-            />
-          ) : null}
-
-          {article.video.status === "ready" && article.video.captionsKey ? (
-            <VideoTranscript videoId={article.video.id} />
-          ) : null}
-
-          {article.video.status === "ready" ? (
-            <VideoComments
-              videoId={article.video.id}
-              viewerId={session.userId}
-              viewerIsAdmin={viewerIsAdmin}
-              commentCount={engagement.commentCount}
-            />
-          ) : null}
         </section>
 
         <aside className="flex flex-col gap-3">
           {courseContext ? <CoursePlaylist context={courseContext} /> : null}
+
+          {article.video.status === "ready" ? (
+            <>
+              <VideoStatsCard
+                views={article.views}
+                likes={engagement.likeCount}
+                avgWatchSeconds={engagement.avgWatchSeconds}
+              />
+              <VideoDownloadButton
+                videoId={article.video.id}
+                originalName={article.video.originalName}
+              />
+              <ShareLinkButton />
+            </>
+          ) : null}
 
           <div className="rounded-xl border border-border bg-surface p-4">
             <h2 className="text-[13px] font-semibold text-fg">Video details</h2>
@@ -206,7 +280,11 @@ export async function VideoArticleView({
               <Row label="Size" value={formatBytes(article.video.originalBytes)} />
               <Row
                 label="Duration"
-                value={article.video.durationSeconds ? formatDuration(article.video.durationSeconds) : "Not probed yet"}
+                value={
+                  article.video.durationSeconds
+                    ? formatDuration(article.video.durationSeconds)
+                    : "Not probed yet"
+                }
               />
               {article.video.width && article.video.height ? (
                 <Row label="Resolution" value={`${article.video.width}×${article.video.height}`} />
@@ -228,22 +306,6 @@ export async function VideoArticleView({
             </dl>
           </div>
 
-          {article.tags.length ? (
-            <div className="rounded-xl border border-border bg-surface p-4">
-              <h2 className="text-[13px] font-semibold text-fg">Tags</h2>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {article.tags.map(({ tag }) => (
-                  <span
-                    key={tag.slug}
-                    className="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-fg-muted"
-                  >
-                    {tag.name}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ) : null}
-
           <div className="rounded-xl border border-border bg-surface p-4">
             <h2 className="text-[13px] font-semibold text-fg">Pipeline</h2>
             <ol className="mt-2 space-y-1.5 text-[12px] text-fg-muted">
@@ -260,12 +322,14 @@ export async function VideoArticleView({
                 <StepDot done={Boolean(article.video.captionsKey)} /> Whisper transcript
               </li>
               <li className="flex items-center gap-2">
-                <StepDot done={toChapterList(article.video.chapters).length > 0} /> Chapters
+                <StepDot done={chapters.length > 0} /> Chapters
               </li>
               <li className="flex items-center gap-2">
                 <StepDot done={Boolean(courseContext)} />{" "}
                 {courseContext ? (
-                  <>In course: <span className="text-fg">{courseContext.courseTitle}</span></>
+                  <>
+                    In course: <span className="text-fg">{courseContext.courseTitle}</span>
+                  </>
                 ) : (
                   <>Not in a course</>
                 )}
@@ -341,4 +405,19 @@ function formatDuration(seconds: number): string {
   const s = seconds % 60;
   if (h) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function prettyRole(role: string): string | null {
+  switch (role) {
+    case "admin":
+      return "Administrator";
+    case "reviewer":
+      return "Reviewer";
+    case "author":
+      return "Author";
+    case "reader":
+      return "Reader";
+    default:
+      return null;
+  }
 }
