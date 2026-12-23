@@ -2,7 +2,7 @@
 
 > Living document. Update on every meaningful change. Keep entries terse — one line each. Link to specs/PRs rather than restating them.
 
-Last updated: 2026-11-02 (chore/otel-dashboards)
+Last updated: 2026-12-23 (chore/decommission-video-bullmq)
 
 Build order for what is left: [Docs/suggested-order.md](Docs/suggested-order.md). Check an item there when it ships, and move the matching line in this file.
 
@@ -205,8 +205,8 @@ Next (build): CDN/cache path toward article 1k rps (`16-load.md`), Prometheus go
 | Phase | Scope | Status |
 |-------|-------|--------|
 | 0 | Self-hosted dev-server docker-compose + TS/Py SDKs wired with smoke `test/ping` functions | ✅ Merged in PR #130 (`feat/inngest-infra`) |
-| 1 | Video pipeline on Inngest: download → probe → transcode_hls → transcode_mp4 → poster → transcript → finalize, with step durability + resume-on-crash, dual-path behind `INNGEST_VIDEO_PIPELINE` (spec 21) | 🟡 in-progress on `feat/inngest-video-pipeline` |
-| 1b | Decommission `TechBase-VideoWorker` + BullMQ `video` queue | ⬜ one week after Phase 1 lands |
+| 1 | Video pipeline on Inngest: download → probe → transcode_hls → transcode_mp4 → poster → transcript → finalize, with step durability + resume-on-crash, dual-path behind `INNGEST_VIDEO_PIPELINE` (spec 21) | ✅ Merged in PR #131 (`feat/inngest-video-pipeline`) |
+| 1b | Decommission `TechBase-VideoWorker` + BullMQ `video` queue | ✅ On `chore/decommission-video-bullmq`: BullMQ queue/worker/`run-job` + `INNGEST_VIDEO_PIPELINE` flag removed; Inngest is the only path. `pnpm tsx scripts/drain-video-queue.ts` drains the stopped queue; `techbase.ps1` + claude.md stripped of `TechBase-VideoWorker`; operator uninstalls the service by hand (`sc.exe delete TechBase-VideoWorker`) |
 | 2 | Ingest + Assistant pipelines on Inngest, decommission `TechBase-IngestWorker` / `TechBase-AssistantWorker` | ⬜ |
 | 3 | Observability: admin panel for stuck/failed jobs, OTEL wiring, runbook | ⬜ |
 

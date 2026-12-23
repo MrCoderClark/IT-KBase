@@ -4,6 +4,8 @@
 
 Status: **draft**. Author: IT NetOps Team. Companion mock: `Docs/mocks/techbase-video.png` (right-side playlist + chapter list is the north-star UX).
 
+> **Pipeline update (2026-12-23):** the transcode pipeline described in §0 shipped originally on a BullMQ `video` queue + `TechBase-VideoWorker` service. It now runs as a Python Inngest function — see **spec 21** for the current architecture. The decommission of the BullMQ queue/worker landed on `chore/decommission-video-bullmq`. Everything else in this spec (upload path, article/course model, player UI, chapters, captions) is unchanged.
+
 ---
 
 ## 0. First slice

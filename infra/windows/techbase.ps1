@@ -11,7 +11,6 @@
       - TechBase-Web
       - TechBase-IngestWorker
       - TechBase-AssistantWorker
-      - TechBase-VideoWorker
     Dependencies (health only - not restarted): postgresql-x64-19, Memurai.
 
 .EXAMPLE
@@ -20,7 +19,7 @@
     techbase start                 # all TechBase-* services
     techbase start web             # one service: TechBase-Web
     techbase stop  backend         # one service: TechBase-Backend
-    techbase restart video         # one service: TechBase-VideoWorker
+    techbase restart ingest        # one service: TechBase-IngestWorker
     techbase logs web
     techbase logs backend
     techbase open
@@ -41,8 +40,7 @@ $script:TechBaseServices = @(
     'TechBase-Backend',
     'TechBase-Web',
     'TechBase-IngestWorker',
-    'TechBase-AssistantWorker',
-    'TechBase-VideoWorker'
+    'TechBase-AssistantWorker'
 )
 $script:DependencyServices = @('postgresql-x64-19','Memurai')
 $script:LogDir     = 'C:\TechBase\logs'
@@ -60,8 +58,6 @@ $script:LogStems = @{
     'assistant'        = 'assistant-worker'
     'ingest-worker'    = 'ingest-worker'
     'assistant-worker' = 'assistant-worker'
-    'video'            = 'video-worker'
-    'video-worker'     = 'video-worker'
 }
 
 # Short target -> full service name (used by start/stop/restart).
@@ -72,8 +68,6 @@ $script:ServiceAliases = @{
     'ingest-worker'    = 'TechBase-IngestWorker'
     'assistant'        = 'TechBase-AssistantWorker'
     'assistant-worker' = 'TechBase-AssistantWorker'
-    'video'            = 'TechBase-VideoWorker'
-    'video-worker'     = 'TechBase-VideoWorker'
 }
 
 # -- helpers --------------------------------------------------------------
@@ -98,8 +92,8 @@ function Assert-Admin {
 function Resolve-ServiceTarget {
     <#
     Resolve a user-supplied target to a single TechBase service name.
-    Accepts short aliases (web, backend, ingest, assistant, video, and the
-    -worker variants) or a full service name (case-insensitive match against
+    Accepts short aliases (web, backend, ingest, assistant, and the -worker
+    variants) or a full service name (case-insensitive match against
     $script:TechBaseServices). Returns $null on an unknown target and prints
     the available options.
     #>
@@ -333,13 +327,12 @@ function Show-Menu {
         Write-Host '   9. Tail Backend log'
         Write-Host '  10. Tail IngestWorker log'
         Write-Host '  11. Tail AssistantWorker log'
-        Write-Host '  12. Tail VideoWorker log'
         Write-Host ''
         Write-Host '  UTILITIES' -ForegroundColor White
-        Write-Host '  13. Open web app in browser'
-        Write-Host '  14. Launch pgAdmin'
-        Write-Host '  15. Backup database now'
-        Write-Host '  16. Show disk usage'
+        Write-Host '  12. Open web app in browser'
+        Write-Host '  13. Launch pgAdmin'
+        Write-Host '  14. Backup database now'
+        Write-Host '  15. Show disk usage'
         Write-Host ''
         Write-Host '   0. Quit'
         Write-Host ''
@@ -357,11 +350,10 @@ function Show-Menu {
             '9'  { Show-LogTail 'backend' }
             '10' { Show-LogTail 'ingest-worker' }
             '11' { Show-LogTail 'assistant-worker' }
-            '12' { Show-LogTail 'video-worker' }
-            '13' { Open-WebApp }
-            '14' { Open-PgAdmin }
-            '15' { Invoke-Backup }
-            '16' { Show-DiskUsage }
+            '12' { Open-WebApp }
+            '13' { Open-PgAdmin }
+            '14' { Invoke-Backup }
+            '15' { Show-DiskUsage }
             '0'  { return }
             default { Write-Host 'Unknown choice.' -ForegroundColor Yellow }
         }
@@ -385,18 +377,18 @@ techbase - TechBase Control Panel
   techbase help                       This text
 
 Targets (start / stop / restart / logs):
-  web, backend, ingest, assistant, video
-  (also -worker variants for ingest / assistant / video, and full service
+  web, backend, ingest, assistant
+  (also -worker variants for ingest / assistant, and full service
   names like TechBase-Web)
 
 Examples:
-  techbase stop video                 # just TechBase-VideoWorker
+  techbase stop ingest                # just TechBase-IngestWorker
   techbase restart web                # just TechBase-Web
   techbase start                      # all TechBase-* services
 
 Service names on disk:
   TechBase-Backend, TechBase-Web, TechBase-IngestWorker,
-  TechBase-AssistantWorker, TechBase-VideoWorker
+  TechBase-AssistantWorker
   Dependencies (not managed, just shown): postgresql-x64-19, Memurai
 '@ | Write-Host
 }
