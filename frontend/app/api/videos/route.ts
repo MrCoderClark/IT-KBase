@@ -2,10 +2,7 @@ import { can } from "@/lib/auth/policy";
 import { getSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { slugifyTitle } from "@/lib/editor/draft";
-import {
-  inngestVideoPipelineEnabled,
-  sendVideoProcessEvent,
-} from "@/lib/inngest/video-trigger";
+import { sendVideoProcessEvent } from "@/lib/inngest/video-trigger";
 import {
   keyOwnedBy,
   safeFileName,
@@ -13,7 +10,6 @@ import {
   withinVideoUploadLimit,
 } from "@/lib/ingestion/object-key";
 import { forbidBadOrigin } from "@/lib/security/request-origin";
-import { enqueueVideoJob, videoQueueEnabled } from "@/lib/video/queue";
 
 /**
  * Creates a video article from an already-uploaded SeaweedFS object.
@@ -107,11 +103,9 @@ export async function POST(request: Request): Promise<Response> {
         originalBytes,
         originalName,
         mimeType,
-        // Queue for the ffmpeg pipeline when Redis is available; otherwise the
-        // UI still shows the upload and an operator can re-enqueue later.
-        // Inngest path uses the same `queued` status — the Python function
-        // flips to `processing` at the first step boundary.
-        status: videoQueueEnabled() ? "queued" : "ready",
+        // Inngest `video.process` owns the pipeline; the Python function
+        // flips `queued` → `processing` at the first step boundary.
+        status: "queued",
       },
       select: { id: true, status: true },
     });
@@ -119,24 +113,37 @@ export async function POST(request: Request): Promise<Response> {
     return { article, video };
   });
 
-  if (result.video.status === "queued") {
-    if (inngestVideoPipelineEnabled()) {
-      await sendVideoProcessEvent({
-        videoId: result.video.id,
-        userId: session.userId,
-        sourceKey: originalKey,
-        originalName,
-      });
-    } else {
-      await enqueueVideoJob(result.video.id, session.userId);
-    }
+  let status = result.video.status;
+  try {
+    await sendVideoProcessEvent({
+      videoId: result.video.id,
+      userId: session.userId,
+      sourceKey: originalKey,
+      originalName,
+    });
+  } catch (err) {
+    // If Inngest refuses the send (dev server down, bad signing key), flip the
+    // row to failed so the retry button in the article view can re-send it
+    // once the operator fixes the upstream — rather than leaving a stuck
+    // queued row the UI can't rescue.
+    const message = err instanceof Error ? err.message : String(err);
+    await prisma.video
+      .update({
+        where: { id: result.video.id },
+        data: {
+          status: "failed",
+          errorMessage: `Could not dispatch the video pipeline: ${message}`.slice(0, 8000),
+        },
+      })
+      .catch(() => {});
+    status = "failed";
   }
 
   return Response.json({
     articleId: result.article.id,
     slug: result.article.slug,
     videoId: result.video.id,
-    status: result.video.status,
+    status,
   });
 }
 

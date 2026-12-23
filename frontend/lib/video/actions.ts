@@ -3,16 +3,11 @@
 import { getSession } from "@/lib/auth/session";
 import { canReadArticle } from "@/lib/auth/policy";
 import { prisma } from "@/lib/db";
-import {
-  inngestVideoPipelineEnabled,
-  sendVideoProcessEvent,
-} from "@/lib/inngest/video-trigger";
-import { enqueueVideoJob, videoQueueEnabled } from "@/lib/video/queue";
+import { sendVideoProcessEvent } from "@/lib/inngest/video-trigger";
 
 /**
- * Re-queue a failed video for the ffmpeg pipeline. When
- * INNGEST_VIDEO_PIPELINE is on, re-sends the Python Inngest event
- * (idempotent by videoId); otherwise re-enqueues on BullMQ.
+ * Re-queue a failed video for the ffmpeg pipeline by re-sending the Python
+ * Inngest event (idempotent by videoId — Inngest dedupes within 24h).
  */
 export async function retryVideoTranscode(
   videoId: string,
@@ -37,24 +32,17 @@ export async function retryVideoTranscode(
   if (video.status !== "failed") {
     return { ok: false, error: "This video is not in a failed state." };
   }
-  if (!videoQueueEnabled()) {
-    return { ok: false, error: "Video queue is not configured (REDIS_URL missing)." };
-  }
 
   await prisma.video.update({
     where: { id: videoId },
     data: { status: "queued", errorMessage: null, processingJobId: null },
   });
 
-  if (inngestVideoPipelineEnabled()) {
-    await sendVideoProcessEvent({
-      videoId,
-      userId: video.article.authorId,
-      sourceKey: video.originalKey,
-      originalName: video.originalName,
-    });
-  } else {
-    await enqueueVideoJob(videoId, video.article.authorId);
-  }
+  await sendVideoProcessEvent({
+    videoId,
+    userId: video.article.authorId,
+    sourceKey: video.originalKey,
+    originalName: video.originalName,
+  });
   return { ok: true };
 }

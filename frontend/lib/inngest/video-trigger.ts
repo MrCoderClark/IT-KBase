@@ -1,17 +1,11 @@
 /**
  * Dispatch a `video/process.requested` event to the Python Inngest function.
- *
- * Phase 1 migration (spec 21): callers pick between this and the legacy
- * BullMQ enqueue via `inngestVideoPipelineEnabled()`. Once the decommission
- * PR lands, `enqueueVideoJob` is removed and this is the only path.
+ * The function is defined in `backend/src/backend/inngest_app/video.py` and
+ * owns the end-to-end download → probe → transcode → poster → transcript →
+ * finalize pipeline (spec 21).
  */
 
 import { inngest } from "./client";
-
-export function inngestVideoPipelineEnabled(): boolean {
-  const flag = (process.env.INNGEST_VIDEO_PIPELINE ?? "").trim().toLowerCase();
-  return flag === "1" || flag === "true" || flag === "on";
-}
 
 export async function sendVideoProcessEvent(args: {
   videoId: string;

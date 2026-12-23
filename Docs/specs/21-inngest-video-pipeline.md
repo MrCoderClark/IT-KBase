@@ -1,6 +1,6 @@
 # Spec 21 — Inngest video pipeline (Phase 1 of ADR 0005)
 
-> **Status:** Draft. Target branch: `feat/inngest-video-pipeline`.
+> **Status:** Shipped. Phase 1 merged in PR #131 (`feat/inngest-video-pipeline`). Phase 1b decommission landed on `chore/decommission-video-bullmq` (2026-12-23): BullMQ `video` queue, `TechBase-VideoWorker` service references, and the `INNGEST_VIDEO_PIPELINE` fallback flag are removed. Operator still runs `pnpm tsx scripts/drain-video-queue.ts` and `sc.exe delete TechBase-VideoWorker` on the Windows box once this branch lands.
 > **Depends on:** [ADR 0005 — Inngest workflow engine](adr/0005-inngest-workflow-engine.md), Phase 0 (merged in `#130`).
 > **Supersedes nothing;** incrementally replaces the BullMQ `video` queue + `TechBase-VideoWorker` service with Inngest step functions.
 
