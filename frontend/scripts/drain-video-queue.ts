@@ -36,13 +36,16 @@ async function main() {
   await queue.close();
 
   const leftover = await redis.keys("bull:video:*");
+  const code = leftover.length > 0 ? 2 : 0;
   if (leftover.length > 0) {
     console.warn(JSON.stringify({ event: "drain.leftover", keys: leftover }));
-    process.exitCode = 2;
   } else {
     console.info("Drain complete — no bull:video:* keys remain.");
   }
   await redis.quit();
+  // Force exit: BullMQ's internal clients + ioredis singleton can leave the
+  // event loop alive after quit() when maxRetriesPerRequest is null.
+  process.exit(code);
 }
 
 main().catch((err) => {
