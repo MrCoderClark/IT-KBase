@@ -2,7 +2,7 @@
 
 > Source of truth for the visual language. If a screen deviates from this, either the spec is wrong (update it) or the screen is wrong (fix it). No third option.
 
-Reference mock: `Docs/mocks/TechBase Windows Knowledge Article.png`.
+Reference mocks: `Docs/mocks/techbase-v2-home.png` and `Docs/mocks/techbase-v2-article.png` for Home and the article page; `Docs/mocks/TechBase Windows Knowledge Article.png` for everything else.
 
 ---
 
@@ -96,15 +96,19 @@ Defined in CSS variables, consumed via Tailwind's `@theme`.
 
   --fg:                #E6EDF7;
   --fg-muted:          #94A3B8;
-  --fg-subtle:         #64748B;    /* fine on dark canvas */
+  --fg-subtle:         #8B9AB0;    /* AA on dark surfaces */
 
   --accent-soft:       rgba(30,107,255,0.14);
+  --accent-text:       #86ABFF;    /* accent as text; derived from the admin accent */
 }
 ```
+
+Status `*-soft` and `*-fg` tokens also have dark values (see `globals.css`).
 
 ### 2.3 Usage rules
 
 - `--accent` is for primary buttons, active nav, links, numbered badges, and the "Edit" / "Upload File" CTAs. **Nothing else.**
+- Topic artwork is the one exception to the single accent. Its colors live in `lib/kb/topic.ts`, appear only inside `TopicArt` and `TopicCover`, and keep cover text at 4.5:1 or better.
 - Status colors never appear outside of their status chip, callout, or toast context. Chip/toast label text uses `*-fg` on `*-soft`; dots and icons keep the bright status hue.
 - Tag chips use `--accent-soft` background with `--accent` text (see mock: Windows 11, Password, Local Admin tags).
 
@@ -150,12 +154,11 @@ Multiples of 4px: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80. Avoid 6, 10, 14 — 
 
 ### 4.2 Grid
 
-- App shell: sidebar fixed `280px`, main area fluid.
+- App shell: sidebar fixed `248px`, main area fluid.
 - Main content max width: `1120px` centered when no right rail; **split 1 / `320px`** when right rail present.
-- Article detail (per mock): three regions inside main area:
-  - **TOC rail** `220px` sticky
+- Article detail: topic cover on top, then two regions from the `wide` breakpoint (1180px) up:
   - **Content** fluid
-  - **Meta rail** `320px` sticky
+  - **Meta rail** `300px`, starting with the table of contents. Stacks under the content on narrower screens.
 
 ### 4.3 Radii
 
@@ -248,6 +251,7 @@ Layout:
 - Title: `text-h3`.
 - Body: `text-body`, left-aligned with the title text, not the circle.
 - Vertical spacing between steps: `24px`.
+- On live article pages, steps are a checklist: the next unfinished step is open, finished ones collapse, and progress stays in the browser per article version. "It didn't work" sends that step to the assistant. Previews, history, and public pages show every step, and so does print.
 
 ### 6.6 Code block
 
@@ -268,11 +272,11 @@ Layout:
 
 ### 6.8 Sidebar nav
 
-- Width 280.
+- Width 248.
 - Vertical padding 20, horizontal padding 16.
 - Each item: 40 tall, gap 12 between icon and label, radius `--radius-sm`.
 - **Active**: background `--sidebar-active`, left-border 3px `--sidebar-active-border`, label white, icon full-opacity.
-- Section labels (`ADMIN`): `text-micro`, letter-spacing 0.08em, `--fg-subtle`, 24 top margin.
+- Section label (`Manage`): `text-caption`, sentence case, 24 top margin. Holds Analytics and the collapsible Admin group.
 - Collapsible groups (`Knowledge Base`): chevron right side, animated 180° on open.
 - Children indented 16, with a 1px vertical rail at left (`--border` at 20% alpha on dark).
 

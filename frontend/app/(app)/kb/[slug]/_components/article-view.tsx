@@ -13,7 +13,6 @@ import { ArticleNotes } from "@/components/kb/article-notes";
 import { listArticleViewCounts } from "@/lib/queries/view-trend";
 import { Breadcrumbs, type BreadcrumbSegment } from "@/components/kb/breadcrumbs";
 import { ArticleHeader } from "@/components/kb/article-header";
-import { ArticleToc } from "@/components/kb/article-toc";
 import { ArticleContent } from "@/components/kb/article-content";
 import { RecordArticleView } from "@/components/kb/record-article-view";
 import { ArticleRightRail } from "@/components/kb/article-right-rail";
@@ -91,7 +90,7 @@ export async function ArticleView({
   };
 
   return (
-    <div className="w-full px-6 py-6">
+    <div className="mx-auto w-full max-w-[1280px] px-4 py-6 md:px-8">
       <RecordArticleView articleId={article.id} />
       <Breadcrumbs
         segments={[
@@ -114,10 +113,9 @@ export async function ArticleView({
         />
       </div>
 
-      <div className="mt-8 flex items-start gap-6">
-        <ArticleToc sections={article.sections} />
+      <div className="mt-8 flex flex-col gap-8 wide:flex-row wide:gap-10">
         <div className="min-w-0 flex-1">
-          <ArticleContent article={article} />
+          <ArticleContent article={article} guided />
           {session ? (
             <ArticleNotes
               slug={article.slug}
@@ -142,7 +140,6 @@ export async function ArticleView({
         <ArticleRightRail
           article={article}
           related={related}
-          canEdit={canEdit}
           historyHref={session && canReadArticleHistory(session.role) ? `/kb/${article.slug}/history` : undefined}
           feedbackNotice={feedbackNotice(query)}
           pageAccess={pageAccess}

@@ -1,19 +1,18 @@
 import Link from "next/link";
-import { Calendar, Clock, MoreHorizontal, Pencil, Plus } from "lucide-react";
+import { Pencil } from "lucide-react";
 import type { Article } from "@/lib/types/article";
 import type { GuideStep, TroubleItem } from "@/lib/assistant/troubleshooting";
 import { AskArticlePanel } from "@/components/assistant/ask-article-panel";
-import { CategoryChip } from "@/components/kb/category-chip";
-import { DeleteArticleButton } from "@/components/kb/delete-article-button";
+import { ArticleMoreMenu } from "@/components/kb/article-more-menu";
 import { ShareLinkButton } from "@/components/kb/share-link-button";
 import { StatusChip } from "@/components/kb/status-chip";
+import { TopicCover } from "@/components/kb/topic-art";
 import { UserAvatar } from "@/components/kb/user-avatar";
+import { topicFor } from "@/lib/kb/topic";
 
 /**
- * Article title block: category chip, h1, summary, metadata row,
- * hero image (right-aligned), and action buttons.
- *
- * Matches the top section of the north-star mock.
+ * Article title block on a topic cover: category, h1, summary, metadata row,
+ * and action buttons. Layout from Docs/mocks/techbase-v2-article.png.
  */
 export function ArticleHeader({
   article,
@@ -32,7 +31,7 @@ export function ArticleHeader({
   /** Hide Edit / Share / overflow — used by the editor reader preview. */
   showActions?: boolean;
 }) {
-  const formattedDate = new Date(article.createdAt).toLocaleDateString(
+  const formattedDate = new Date(article.updatedAt).toLocaleDateString(
     "en-US",
     { month: "short", day: "numeric", year: "numeric" },
   );
@@ -57,91 +56,20 @@ export function ArticleHeader({
   }
 
   return (
-    <div className="flex items-start justify-between gap-6">
-      {/* Left: text content */}
-      <div className="min-w-0 flex-1">
-        {/* Category chip */}
-        {article.category && (
-          <CategoryChip
-            name={article.category.name}
-            slug={article.category.slug}
-            color={article.category.color}
-            className="mb-3"
-          />
+    <TopicCover topic={topicFor(article.category, article.title)} className="flex min-h-[264px] flex-col p-6 md:p-8">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        {article.category ? (
+          <Link
+            href={`/categories/${article.category.slug}`}
+            className="min-h-6 text-[14px] leading-6 font-medium hover:underline"
+          >
+            {article.category.name}
+          </Link>
+        ) : (
+          <span />
         )}
-
-        {/* Title */}
-        <h1 className="text-[28px] leading-9 font-bold tracking-tight text-fg">
-          {article.title}
-        </h1>
-
-        {/* Summary */}
-        {article.summary && (
-          <p className="mt-2 max-w-[640px] text-[15px] leading-6 text-fg-muted">
-            {article.summary}
-          </p>
-        )}
-
-        {/* Metadata row */}
-        <div className="mt-4 flex flex-wrap items-center gap-3 text-[13px] leading-5 text-fg-subtle">
-          {/* Author */}
-          <span className="flex items-center gap-2">
-            <UserAvatar
-              name={article.author.name}
-              src={article.author.avatarUrl}
-              size={24}
-            />
-            <span>
-              Created by{" "}
-              <span className="font-medium text-fg">{article.author.name}</span>
-            </span>
-          </span>
-
-          <span aria-hidden className="text-border-strong">·</span>
-
-          {/* Date */}
-          <span className="flex items-center gap-1.5">
-            <Calendar size={14} aria-hidden />
-            {formattedDate}
-          </span>
-
-          <span aria-hidden className="text-border-strong">·</span>
-
-          {/* Read time */}
-          <span className="flex items-center gap-1.5">
-            <Clock size={14} aria-hidden />
-            {article.readingTimeMinutes} min read
-          </span>
-
-          <span aria-hidden className="text-border-strong">·</span>
-
-          {/* Status */}
-          <StatusChip status={article.status} />
-        </div>
-      </div>
-
-      {/* Right: actions + hero */}
-      <div className="flex shrink-0 flex-col items-end gap-4">
         {showActions ? (
-          <div className="flex items-center gap-2">
-            {canEdit ? (
-              <Link
-                href={`/kb/${article.slug}/edit`}
-                className="inline-flex h-9 items-center gap-2 rounded-sm bg-accent px-3.5 text-[14px] font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover"
-              >
-                <Pencil size={14} aria-hidden />
-                Edit
-              </Link>
-            ) : null}
-            {canCreateChild ? (
-              <Link
-                href={`/create?parentId=${article.id}`}
-                className="inline-flex h-9 items-center gap-2 rounded-sm border border-border-strong bg-surface px-3.5 text-[14px] font-semibold text-fg transition-colors hover:bg-surface-muted"
-              >
-                <Plus size={14} aria-hidden />
-                Add child
-              </Link>
-            ) : null}
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
             <AskArticlePanel
               articleId={article.id}
               articleTitle={article.title}
@@ -150,31 +78,39 @@ export function ArticleHeader({
               troubleshooting={troubleshooting}
             />
             <ShareLinkButton />
-            {canDelete ? (
-              <DeleteArticleButton articleId={article.id} title={article.title} />
+            {canEdit ? (
+              <Link
+                href={`/kb/${article.slug}/edit`}
+                className="inline-flex h-9 items-center gap-2 rounded-sm border border-border-strong bg-surface px-3.5 text-[14px] font-semibold text-fg transition-colors hover:bg-surface-muted"
+              >
+                <Pencil size={14} aria-hidden />
+                Edit
+              </Link>
             ) : null}
-            <button
-              type="button"
-              aria-label="More actions"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-sm border border-border-strong bg-surface text-fg-subtle transition-colors hover:bg-surface-muted hover:text-fg"
-            >
-              <MoreHorizontal size={16} aria-hidden />
-            </button>
+            <ArticleMoreMenu
+              articleId={article.id}
+              title={article.title}
+              canCreateChild={canCreateChild}
+              canDelete={canDelete}
+            />
           </div>
         ) : null}
-
-        {/* Hero image placeholder — 16/10 aspect per spec §10 */}
-        <div
-          className="w-[220px] overflow-hidden rounded-lg"
-          style={{
-            aspectRatio: "16 / 10",
-            background:
-              "linear-gradient(135deg, #0078D4 0%, #00BCF2 40%, #7FBA00 70%, #FFB900 100%)",
-          }}
-          role="img"
-          aria-label="Article hero artwork"
-        />
       </div>
-    </div>
+
+      <div className="mt-auto pt-10 md:max-w-[min(560px,50%)]">
+        <h1 className="text-[36px] leading-[42px] font-bold tracking-tight text-balance">{article.title}</h1>
+        {article.summary ? <p className="mt-3 text-[15px] leading-6">{article.summary}</p> : null}
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] leading-5">
+          <span className="flex items-center gap-2">
+            <UserAvatar name={article.author.name} src={article.author.avatarUrl} size={24} />
+            {article.author.name}
+          </span>
+          <span>Updated {formattedDate}</span>
+          <span>{article.readingTimeMinutes} min read</span>
+          {steps.length > 0 ? <span>{steps.length === 1 ? "1 step" : `${steps.length} steps`}</span> : null}
+          {article.status === "published" ? null : <StatusChip status={article.status} className="bg-surface text-fg" />}
+        </div>
+      </div>
+    </TopicCover>
   );
 }

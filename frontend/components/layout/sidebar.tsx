@@ -8,18 +8,10 @@ import {
   ChartColumn,
   ChevronDown,
   Code2,
-  FolderClosed,
   GraduationCap,
   House,
-  Plus,
-  Puzzle,
-  ScrollText,
   Settings,
   Sparkles,
-  Tag,
-  Upload,
-  Users,
-  Workflow,
 } from "lucide-react";
 import { can, canReadArticleAnalytics, type Role } from "@/lib/auth/policy";
 import { cn } from "@/lib/utils";
@@ -59,6 +51,8 @@ function kbChildren(counts?: KbNavCounts): NavChild[] {
     { href: "/kb/drafts", label: "My Drafts", count: counts?.drafts },
     { href: "/kb/shared", label: "Shared With Me", count: counts?.shared },
     { href: "/kb/recent", label: "Recently Updated", count: counts?.recent },
+    { href: "/categories", label: "Categories" },
+    { href: "/tags", label: "Tags" },
   ];
 }
 
@@ -81,23 +75,24 @@ const PRIMARY: NavItem[] = [
     icon: Code2,
     badge: "new",
   },
-  { href: "/create", label: "Create Article", icon: Plus },
   { href: "/courses", label: "Courses", icon: GraduationCap },
-  { href: "/categories", label: "Categories", icon: FolderClosed },
-  { href: "/tags", label: "Tags", icon: Tag },
   { href: "/assistant", label: "AI Assistant", icon: Sparkles },
-  { href: "/import", label: "Import from File", icon: Upload },
-  { href: "/analytics", label: "Analytics", icon: ChartColumn },
 ];
 
-const ADMIN: NavItem[] = [
-  { href: "/admin/users", label: "Users", icon: Users },
-  { href: "/admin/audit", label: "Audit", icon: ScrollText },
-  { href: "/admin/inngest", label: "Jobs", icon: Workflow },
-  { href: "/admin/taxonomy", label: "Taxonomy", icon: Tag },
-  { href: "/admin/settings", label: "Settings", icon: Settings },
-  { href: "/admin/integrations", label: "Integrations", icon: Puzzle },
-];
+const ANALYTICS: NavItem = { href: "/analytics", label: "Analytics", icon: ChartColumn };
+
+const ADMIN: NavItem = {
+  label: "Admin",
+  icon: Settings,
+  children: [
+    { href: "/admin/users", label: "Users" },
+    { href: "/admin/audit", label: "Audit" },
+    { href: "/admin/inngest", label: "Jobs" },
+    { href: "/admin/taxonomy", label: "Taxonomy" },
+    { href: "/admin/settings", label: "Settings" },
+    { href: "/admin/integrations", label: "Integrations" },
+  ],
+};
 
 function isActive(pathname: string, href?: string) {
   if (!href) return false;
@@ -133,22 +128,19 @@ export function Sidebar({
   const pathname = usePathname();
   const canCreate = Boolean(role && can(role, "article.create"));
   const showAnalytics = Boolean(role && canReadArticleAnalytics(role));
-  const items = PRIMARY.filter((item) => {
-    // AI Assistant is open to every signed-in role (spec 20 Q1); create/import stay author+.
-    if (item.href === "/create" || item.href === "/import") return canCreate;
-    if (item.href === "/analytics") return showAnalytics;
-    return true;
-  }).map((item) => {
+  // AI Assistant is open to every signed-in role (spec 20 Q1).
+  const items = PRIMARY.map((item) => {
     if (item.label === "Knowledge Base") return { ...item, children: kbChildren(counts) };
     if (item.label === "Snippets") return { ...item, children: snippetChildren(snippetsCount) };
     return item;
   });
   const showAdmin = role ? can(role, "admin.manage") : false;
+  const manage = [...(showAnalytics ? [ANALYTICS] : []), ...(showAdmin ? [ADMIN] : [])];
   const canMovePages = role ? can(role, "article.publish") : false;
 
   return (
     <aside
-      className="sticky top-0 flex h-screen w-[280px] shrink-0 flex-col"
+      className="sticky top-0 flex h-screen w-[248px] shrink-0 flex-col"
       style={{
         background:
           "linear-gradient(180deg, var(--sidebar-bg-top), var(--sidebar-bg-bot))",
@@ -187,13 +179,13 @@ export function Sidebar({
           ))}
         </ul>
 
-        {showAdmin ? (
+        {manage.length > 0 ? (
           <>
-            <div className="mt-6 px-3 pb-2 text-[11px] font-semibold tracking-[0.08em] uppercase text-sidebar-fg/50">
-              Admin
+            <div className="mt-6 px-3 pb-2 text-[12px] font-medium text-sidebar-fg/60">
+              Manage
             </div>
             <ul className="flex flex-col gap-0.5">
-              {ADMIN.map((item) => (
+              {manage.map((item) => (
                 <NavRow key={item.label} item={item} pathname={pathname} />
               ))}
             </ul>

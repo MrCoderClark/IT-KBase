@@ -50,15 +50,6 @@ export function AskArticlePanel({
   const endRef = useRef<HTMLDivElement>(null);
   const canTroubleshoot = steps.length > 0;
 
-  // The `a` shortcut (on an article page) opens the panel.
-  useEffect(() => {
-    function onAsk() {
-      setOpen(true);
-    }
-    window.addEventListener(ASK_ARTICLE_EVENT, onAsk);
-    return () => window.removeEventListener(ASK_ARTICLE_EVENT, onAsk);
-  }, []);
-
   useEffect(() => {
     if (open && view === "ask") endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [turns, open, view]);
@@ -72,6 +63,17 @@ export function AskArticlePanel({
     setView("ask");
     send(`Step ${step.stepNumber} ("${step.title}") isn't working. What should I check?`);
   };
+
+  // The `a` shortcut opens the panel; a stuck step also sends that step along.
+  useEffect(() => {
+    function onAsk(event: Event) {
+      setOpen(true);
+      const step = event instanceof CustomEvent ? (event.detail as GuideStep | null) : null;
+      if (step) askAboutStep(step);
+    }
+    window.addEventListener(ASK_ARTICLE_EVENT, onAsk);
+    return () => window.removeEventListener(ASK_ARTICLE_EVENT, onAsk);
+  });
 
   return (
     <>

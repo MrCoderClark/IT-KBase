@@ -5,7 +5,6 @@ import { AccessDenied } from "@/components/auth/access-denied";
 import { ArticleContent } from "@/components/kb/article-content";
 import { ArticleHeader } from "@/components/kb/article-header";
 import { ArticleRightRail } from "@/components/kb/article-right-rail";
-import { ArticleToc } from "@/components/kb/article-toc";
 import { Breadcrumbs } from "@/components/kb/breadcrumbs";
 import { ArticleListShell } from "@/components/kb/article-list-shell";
 import { RestoreVersionForm } from "@/app/(app)/kb/[slug]/history/_components/restore-version-form";
@@ -191,8 +190,7 @@ async function VersionRead({
       <div className="mt-5">
         <ArticleHeader article={snap.article} canEdit={false} />
       </div>
-      <div className="mt-8 flex items-start gap-6">
-        <ArticleToc sections={snap.article.sections} />
+      <div className="mt-8 flex flex-col gap-8 wide:flex-row wide:gap-10">
         <ArticleContent article={snap.article} />
         <ArticleRightRail article={snap.article} related={related} historyHref={historyHref} />
       </div>

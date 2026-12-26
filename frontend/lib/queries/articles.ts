@@ -274,32 +274,6 @@ export async function getRecentlyUpdated(role: Role, userId: string): Promise<Ar
   return listOpenArticles(role, userId, libraryWhere(role, userId));
 }
 
-/** Counts and the newest articles for the home brief. */
-export async function getHomeBrief(role: Role, userId: string): Promise<{
-  published: number;
-  drafts: number;
-  inReview: number;
-  recent: Article[];
-}> {
-  const inReviewWhere: Prisma.ArticleWhereInput = can(role, "article.editAny")
-    ? { status: "in_review" }
-    : { status: "in_review", authorId: userId };
-  const [published, drafts, inReview, recent] = await Promise.all([
-    prisma.article.count({ where: { status: "published" } }),
-    prisma.article.count({ where: { status: "draft", authorId: userId } }),
-    can(role, "article.editOwn") || can(role, "article.editAny")
-      ? prisma.article.count({ where: inReviewWhere })
-      : Promise.resolve(0),
-    listOpenArticles(role, userId, libraryWhere(role, userId)).then((rows) => rows.slice(0, 5)),
-  ]);
-  return {
-    published,
-    drafts,
-    inReview,
-    recent,
-  };
-}
-
 export async function getKbNavCounts(role: Role, userId: string): Promise<{
   all: number;
   drafts: number;

@@ -33,6 +33,8 @@
   --accent-hover:        #1548C4;
   --accent-soft:         #E7EFFF;
   --accent-ring:         #93B4FF;
+  --accent-on-dark:      #86ABFF;
+  --accent-text:         var(--accent);   /* accent as text; lighter in .dark */
 
   /* status — bright tokens for dots/icons; *-fg for 12px label text on *-soft */
   --success:             #10B981;
@@ -112,9 +114,19 @@
 
   --fg:                  #E6EDF7;
   --fg-muted:            #94A3B8;
-  --fg-subtle:           #64748B;
+  --fg-subtle:           #8B9AB0;
 
   --accent-soft:         rgba(30, 107, 255, 0.14);
+  --accent-text:         var(--accent-on-dark);
+
+  --success-fg:          #6EE7B7;
+  --success-soft:        rgba(16, 185, 129, 0.14);
+  --warning-fg:          #FCD34D;
+  --warning-soft:        rgba(245, 158, 11, 0.14);
+  --danger-fg:           #FCA5A5;
+  --danger-soft:         rgba(239, 68, 68, 0.14);
+  --info-fg:             #93C5FD;
+  --info-soft:           rgba(59, 130, 246, 0.14);
 
   --background:              oklch(0.145 0 0);
 
@@ -181,6 +193,9 @@
    ──────────────────────────────────────────────────────────────────────────── */
 
 @theme inline {
+  /* room for a side column next to the 248px sidebar */
+  --breakpoint-wide: 73.75rem;
+
   /* colors */
   --color-canvas:               var(--canvas);
   --color-surface:              var(--surface);
@@ -196,6 +211,7 @@
 
   --color-accent:               var(--accent);
   --color-accent-hover:         var(--accent-hover);
+  --text-color-accent:          var(--accent-text);
   --color-accent-soft:          var(--accent-soft);
   --color-accent-ring:          var(--accent-ring);
 
@@ -309,6 +325,14 @@
   --radius-2xl:              calc(var(--radius) * 1.8);
   --radius-3xl:              calc(var(--radius) * 2.2);
   --radius-4xl:              calc(var(--radius) * 2.6);
+}
+
+/* AppFrame sets the admin-configured accent inline, so re-derive its text color there. */
+.app-accent {
+  --accent-text: var(--accent);
+}
+.dark .app-accent {
+  --accent-text: var(--accent-on-dark);
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -437,7 +461,7 @@ input[data-search-field]:focus-visible,
   color: var(--fg);
 }
 .article-prose a {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: none;
 }
 .article-prose a:hover {

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  accentTokens,
+  contrastRatio,
   parseAccent,
   parseConversationRetentionDays,
   parseEmailDomains,
@@ -13,6 +15,13 @@ describe("site settings", () => {
     assert.equal(parseAccent("#1e6bff"), "#1E6BFF");
     assert.equal(parseAccent("1E6BFF"), null);
     assert.equal(parseAccent("#fff"), null);
+  });
+
+  it("lightens the accent until it reads as text in dark mode", () => {
+    for (const hex of ["#1A5AE0", "#7F1D1D", "#000000"]) {
+      assert.ok(contrastRatio(accentTokens(hex).onDark, "#111A2E") >= 4.5, hex);
+    }
+    assert.equal(accentTokens("#FFFFFF").onDark, "#FFFFFF");
   });
 
   it("keeps version retention between 30 and 3650 days", () => {

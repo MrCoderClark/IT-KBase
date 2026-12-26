@@ -18,17 +18,17 @@ For each feature: **what it is**, **key screens**, **behavior**, **non-goals**. 
     - `My Drafts` + count
     - `Shared With Me` + count
     - `Recently Updated` + count
-  - `Create Article` — roles that can create an article
-  - `Categories`
-  - `Tags`
-  - `AI Assistant` (badge: `New`) — roles that can create an article
-  - `Import from File` — roles that can create an article
-  - `Analytics` — reviewer and admin
-  - Upload File card — roles that can create an article. A reader does not see it, and `g` then `i` does not open import.
-  - section header `ADMIN`
-    - `Users`, `Settings`, `Integrations` (admin role only)
+    - `Categories`, `Tags`, then the page tree
+  - `Snippets` (collapsible)
+  - `Courses`
+  - `AI Assistant` — every signed-in role
+  - section label `Manage`
+    - `Analytics` — reviewer and admin
+    - `Admin` (collapsible, admin role only): `Users`, `Audit`, `Jobs`, `Taxonomy`, `Settings`, `Integrations`
+  - Import card — roles that can create an article. A reader does not see it, and `g` then `i` does not open import.
+- The top bar has a `New` button for roles that can create an article. It opens `/create`.
 - Counts update live via a Server Action on route change; stale-while-revalidate from Redis.
-- Upload File card is pinned to the bottom for roles that can create an article. Clicking it goes to `/import`.
+- The Import card is pinned to the bottom for roles that can create an article. Clicking it goes to `/import`.
 - Sidebar collapsible to a 72px icon rail (persisted per user).
 
 **Non-goals**: no drag-and-reorder of nav; no user-customizable sidebar in v1.
