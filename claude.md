@@ -91,7 +91,9 @@ The services:
 
 - `TechBase-Web` — Next.js `pnpm start` on `:3000`
 - `TechBase-Backend` — FastAPI on `:8080`
-- `TechBase-IngestWorker`, `TechBase-AssistantWorker` — BullMQ workers (video pipeline runs on Inngest, no dedicated service)
+- (Ingest, assistant-index, and video pipelines all run on Inngest after
+  spec 23 — no dedicated worker services; the Inngest dev server lives at
+  `:8288`.)
 - `postgresql-x64-19` (`:5433`), `Memurai` (Redis on `:6379`)
 
 **After a frontend TS change**, propose this and stop (per rule 0.1):

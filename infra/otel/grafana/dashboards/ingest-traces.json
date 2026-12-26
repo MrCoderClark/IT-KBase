@@ -55,7 +55,7 @@
           "limit": 20
         }
       ],
-      "title": "Recent Next ingest-worker traces",
+      "title": "Recent ingest.enqueue + ingestFinalize traces",
       "type": "table"
     },
     {

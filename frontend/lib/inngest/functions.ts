@@ -4,9 +4,14 @@
  * Phase 0: smoke-test (`ping`).
  * Phase 1: video finalize + failure handler (`videoFinalize`,
  *   `videoOnFailure`) — DB writes for the Python-driven video pipeline.
+ * Phase 2: ingest finalize + failure handler (`ingestFinalize`,
+ *   `ingestOnFailure`) — DB write for the Python-driven ingest pipeline,
+ *   and `assistantReindex` — resumable wrap of the chunk rebuild path.
  */
 
+import { assistantReindex } from "./assistant-reindex";
 import { inngest } from "./client";
+import { ingestFinalize, ingestOnFailure } from "./ingest-finalize";
 import { videoFinalize, videoOnFailure } from "./video-finalize";
 
 export const ping = inngest.createFunction(
@@ -28,4 +33,11 @@ export const ping = inngest.createFunction(
 );
 
 /** All functions this app exposes to the Inngest serve() handler. */
-export const functions = [ping, videoFinalize, videoOnFailure];
+export const functions = [
+  ping,
+  videoFinalize,
+  videoOnFailure,
+  ingestFinalize,
+  ingestOnFailure,
+  assistantReindex,
+];

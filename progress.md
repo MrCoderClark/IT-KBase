@@ -2,7 +2,7 @@
 
 > Living document. Update on every meaningful change. Keep entries terse — one line each. Link to specs/PRs rather than restating them.
 
-Last updated: 2026-12-23 (docs/spec-23-inngest-ingest-assistant)
+Last updated: 2026-12-24 (feat/inngest-ingest-assistant)
 
 Build order for what is left: [Docs/suggested-order.md](Docs/suggested-order.md). Check an item there when it ships, and move the matching line in this file.
 
@@ -116,8 +116,8 @@ Legend: `✅ done` · `🟡 in-progress` · `⬜ todo` · `⛔ blocked` · `🧪
 - ✅ `/import` accepts one `.docx` or `.pdf` up to 25MB. A scanned PDF page is noted and not read. OCR is later.
 - ✅ S3 presigned-upload flow. The browser PUTs the file. `TB_S3_*` lives on the Python service. Checked 2026-10-27: `Scan_To_Network_Share.docx` landed in the `uploads` bucket.
 - ✅ `POST /ingest` reads that object, returns `jobId` and the draft. Next saves the article and links the job. Checked on `/kb/scan-to-network-share` (draft, overview, eight steps).
-- ✅ BullMQ `ingest` queue + Node worker (`pnpm worker:ingest`). `REDIS_URL` enqueues on complete; worker publishes to Redis stream `jobs:{id}:events`. Unset `REDIS_URL` keeps the in-process stream fallback.
-- ✅ Live progress via SSE (parse → segment → extract → validate → draft ready). With Redis, stream tails the job events stream; without, the route still runs the job. Checked 2026-10-27 on Reset Local Admin Password (in-process); queue path added on `feat/ingest-bullmq`.
+- ✅ Ingest pipeline on Inngest (spec 23): `POST /api/upload/complete` sends `ingest/document.requested`; Python `ingest.process` runs authorize → parse → segment → extract → validate → finalize-event; TS `ingestFinalize` writes the article and publishes the terminal SSE. BullMQ `ingest` queue removed on `feat/inngest-ingest-assistant`.
+- ✅ Live progress via SSE (parsing → segmenting → extracting → validating → done). Python writes to `jobs:{jobId}:events` Redis stream at each Inngest step boundary; `/api/jobs/{jobId}/stream` tails it. Byte-identical UX to the Phase-1 BullMQ path.
 - ✅ Word parse returns a draft and the editor opens. A numbered procedure becomes steps and keeps pictures with the step.
 - ✅ Python: DOCX parser (`POST /v1/parse/docx`, headings → sections). Service starts on port 8080 (`auth-py` is a path dependency).
 - ✅ Python: PDF parser (`POST /v1/parse/pdf`, pdfplumber) + `/ingest` for stored PDFs. Picture/scanned pages noted in Overview; scan-only PDFs refused. Checked on `feat/pdf-ingest`.
@@ -125,7 +125,7 @@ Legend: `✅ done` · `🟡 in-progress` · `⬜ todo` · `⛔ blocked` · `🧪
 - ✅ Segmenter: H1/H2 opens a segment with `candidateKind` suggestion; attached as `ingestSegments` on the parser draft; extract prompt + artifacts consume it. Checked on `feat/ingest-segmenter`.
 - ✅ `KBExtractor` Protocol + `OpenAICompatibleExtractor` + `FakeExtractor` (`backend/extractors/`). Parse/ingest calls `get_extractor().structure`. A section the text does not support stays empty; invalid JSON gets one repair, then the parser draft is kept. Checked on `feat/kb-extractor`.
 - ✅ Python: one repair pass on invalid structure JSON + post-extract validate (title/sections/images/callouts); low-confidence parser fallback + `succeeded_with_warnings`. Checked on `feat/ingest-validate`.
-- ✅ Node worker emits progress events to Redis stream `jobs:{id}:events` (Python still streams SSE to the worker over HTTP).
+- ✅ Progress events on Redis stream `jobs:{id}:events`: Python Inngest steps write boundary events via `backend/ingestion/progress.py`; TS `ingestFinalize` appends the save progress + terminal `done`; `ingestOnFailure` appends `failed` on exhausted retries.
 - ✅ Observability: per-stage timings on the job (`IngestionJob.trace`) and on the import stepper. Checked 2026-10-27. ✅ OpenTelemetry spans + W3C `traceparent`. ✅ Local Tempo + Grafana ingest dashboard (`infra/otel/`, `Docs/specs/19-observability.md`). Prometheus metrics later.
 - ✅ Artifact bundle: `uploads/{yyyy}/{mm}/{jobId}/artifact.json` + source copy with 7-day Expires; LLM prompt/response when used; `uv run ingest replay {jobId}`. Checked on `feat/ingest-artifacts`.
 
@@ -207,7 +207,7 @@ Next (build): CDN/cache path toward article 1k rps (`16-load.md`), Prometheus go
 | 0 | Self-hosted dev-server docker-compose + TS/Py SDKs wired with smoke `test/ping` functions | ✅ Merged in PR #130 (`feat/inngest-infra`) |
 | 1 | Video pipeline on Inngest: download → probe → transcode_hls → transcode_mp4 → poster → transcript → finalize, with step durability + resume-on-crash, dual-path behind `INNGEST_VIDEO_PIPELINE` (spec 21) | ✅ Merged in PR #131 (`feat/inngest-video-pipeline`) |
 | 1b | Decommission `TechBase-VideoWorker` + BullMQ `video` queue | ✅ On `chore/decommission-video-bullmq`: BullMQ queue/worker/`run-job` + `INNGEST_VIDEO_PIPELINE` flag removed; Inngest is the only path. `pnpm tsx scripts/drain-video-queue.ts` drains the stopped queue; `techbase.ps1` + claude.md stripped of `TechBase-VideoWorker`; operator uninstalls the service by hand (`sc.exe delete TechBase-VideoWorker`) |
-| 2 | Ingest + Assistant pipelines on Inngest, decommission `TechBase-IngestWorker` / `TechBase-AssistantWorker` (spec 23) | 🟡 spec drafted on `docs/spec-23-inngest-ingest-assistant`; implementation pending |
+| 2 | Ingest + Assistant pipelines on Inngest, decommission `TechBase-IngestWorker` / `TechBase-AssistantWorker` (spec 23) | 🟡 On `feat/inngest-ingest-assistant`: Python `ingest.process` 6-step function + TS `ingestFinalize` / `ingestOnFailure` / `assistantReindex` wired; BullMQ `ingest` + `assistant-index` queues/workers + `lib/ingestion/run-job.ts` deleted; `techbase.ps1` + claude.md stripped of the two worker services; `pnpm tsx scripts/drain-bullmq-queues.ts` drains both stopped queues. Operator uninstall still pending (`sc.exe delete TechBase-IngestWorker`, `TechBase-AssistantWorker`). |
 | 3 | Observability: admin panel for stuck/failed jobs, OTEL wiring, runbook | ⬜ |
 
 ---
