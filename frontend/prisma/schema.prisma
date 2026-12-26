@@ -472,21 +472,26 @@ model ArticleView {
 }
 
 model IngestionJob {
-  id             String     @id @default(cuid())
-  articleId      String?    @unique
-  article        Article?   @relation(fields: [articleId], references: [id])
-  sourceKind     SourceKind
-  sourceFileKey  String
-  sourceFileName String
-  sizeBytes      Int
-  status         JobStatus  @default(queued)
-  errorMessage   String?
+  id                 String     @id @default(cuid())
+  articleId          String?    @unique
+  article            Article?   @relation(fields: [articleId], references: [id])
+  sourceKind         SourceKind
+  sourceFileKey      String
+  sourceFileName     String
+  sizeBytes          Int
+  status             JobStatus  @default(queued)
+  errorMessage       String?
   /// Per-stage timings for one import: { stages: [{ stage, durationMs, detail }], totalMs }
-  trace          Json?
-  startedAt      DateTime?
-  finishedAt     DateTime?
-  createdById    String
-  createdAt      DateTime   @default(now())
+  trace              Json?
+  startedAt          DateTime?
+  finishedAt         DateTime?
+  /// Event id returned from the most recent inngest.send for this row — the
+  /// original `jobId` on first dispatch, `${jobId}-retry-{ms}` on an admin
+  /// retry. Drives the Inngest dev-UI deep link on /admin/inngest (spec 24).
+  lastInngestEventId String?
+  createdById        String
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
 
   @@index([status, createdAt])
   @@schema("public")
@@ -666,6 +671,9 @@ model Video {
 
   status          VideoStatus @default(uploading)
   processingJobId String?     @unique
+  /// Event id returned from the most recent inngest.send for this video.
+  /// Drives the Inngest dev-UI deep link on /admin/inngest (spec 24).
+  lastInngestEventId String?
   /// ffmpeg / Whisper stderr tail (8 KB cap) when status = failed.
   errorMessage    String?
 

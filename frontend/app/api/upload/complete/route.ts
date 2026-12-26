@@ -52,11 +52,11 @@ export async function POST(request: Request): Promise<Response> {
   // consumes to write the article and publish the terminal SSE event.
   // Failure to dispatch flips the row to `failed` so the UI can retry.
   try {
-    await withIngestSpan(
+    const { eventId } = await withIngestSpan(
       "ingest.enqueue",
       { "tb.job_id": job.id, "tb.source_kind": sourceKind },
       async () => {
-        await sendIngestProcessEvent({
+        return await sendIngestProcessEvent({
           jobId: job.id,
           userId: session.userId,
           sourceFileKey: key,
@@ -66,6 +66,10 @@ export async function POST(request: Request): Promise<Response> {
         });
       },
     );
+    await prisma.ingestionJob.update({
+      where: { id: job.id },
+      data: { lastInngestEventId: eventId },
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : "The ingest pipeline is unreachable.";
     await prisma.ingestionJob.update({

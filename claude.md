@@ -93,7 +93,8 @@ The services:
 - `TechBase-Backend` — FastAPI on `:8080`
 - (Ingest, assistant-index, and video pipelines all run on Inngest after
   spec 23 — no dedicated worker services; the Inngest dev server lives at
-  `:8288`.)
+  `:8288`. Stuck or failed jobs surface on `/admin/inngest`; failure-mode
+  playbook: [`Docs/runbooks/inngest.md`](Docs/runbooks/inngest.md).)
 - `postgresql-x64-19` (`:5433`), `Memurai` (Redis on `:6379`)
 
 **After a frontend TS change**, propose this and stop (per rule 0.1):

@@ -7,23 +7,35 @@
 
 import { inngest } from "./client";
 
-export async function sendVideoProcessEvent(args: {
+export type VideoRequestedData = {
   videoId: string;
   userId: string;
   sourceKey: string;
   originalName: string;
-}): Promise<void> {
-  await inngest.send({
+};
+
+export type VideoRequestedOptions = {
+  /** Suffix appended to the event id. Required on retry — without it the 24h
+   *  idempotency dedup would collapse into the original run. */
+  retrySuffix?: string;
+};
+
+/**
+ * Returns the event id Inngest stored for this send. Equals
+ * `video-process-${videoId}` on first dispatch, suffixed on retry. The caller
+ * persists it to `Video.lastInngestEventId` so the admin UI can deep-link the
+ * run (spec 24).
+ */
+export async function sendVideoProcessEvent(
+  args: VideoRequestedData,
+  options: VideoRequestedOptions = {},
+): Promise<{ eventId: string }> {
+  const base = `video-process-${args.videoId}`;
+  const eventId = options.retrySuffix ? `${base}-${options.retrySuffix}` : base;
+  const result = await inngest.send({
     name: "video/process.requested",
-    // Idempotency: the Python function has `idempotency="event.data.videoId"`,
-    // so a duplicate send within 24h collapses into a single run. We still
-    // set an explicit id as a defense-in-depth belt.
-    id: `video-process-${args.videoId}`,
-    data: {
-      videoId: args.videoId,
-      userId: args.userId,
-      sourceKey: args.sourceKey,
-      originalName: args.originalName,
-    },
+    id: eventId,
+    data: args,
   });
+  return { eventId: result.ids?.[0] ?? eventId };
 }

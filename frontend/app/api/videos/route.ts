@@ -115,11 +115,15 @@ export async function POST(request: Request): Promise<Response> {
 
   let status = result.video.status;
   try {
-    await sendVideoProcessEvent({
+    const { eventId } = await sendVideoProcessEvent({
       videoId: result.video.id,
       userId: session.userId,
       sourceKey: originalKey,
       originalName,
+    });
+    await prisma.video.update({
+      where: { id: result.video.id },
+      data: { lastInngestEventId: eventId },
     });
   } catch (err) {
     // If Inngest refuses the send (dev server down, bad signing key), flip the
