@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TechBase v2 mock</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500&display=swap">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#F6F8FB;color:#0B1220;font:400 14px/20px Geist,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}ul,ol{list-style:none}[hidden]{display:none!important}
+:focus-visible{outline:3px solid #93B4FF;outline-offset:2px}
+.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+.side{background:linear-gradient(#0F172A,#0B1220);color:#CBD5E1;padding:16px 12px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column}
+.brand{display:flex;gap:12px;align-items:center;color:#fff;font-size:18px;font-weight:600;padding:0 8px 24px}
+.side li a{display:flex;align-items:center;gap:12px;height:40px;padding:0 12px;border-radius:8px;font-weight:500}
+.side li a:hover{background:#1A2540}.side li a.on{background:#1B2D58;color:#fff}
+.side p{margin:24px 12px 8px;color:#8B9AB0;font-size:12px}
+.up{margin-top:auto;border-radius:16px;background:#17233F;padding:16px;color:#fff}.up span{display:block;color:#B6C2D4;font-size:13px;margin:4px 0 12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:8px;background:#1A5AE0;color:#fff;font-weight:600;white-space:nowrap}
+.btn:hover{background:#1548C4}.btn.w{background:#fff;color:#0B1220;border:1px solid #D4DAE4}.btn.w:hover{background:#F1F4F9}
+.top{height:64px;background:#0F172A;display:flex;align-items:center;gap:20px;padding:0 32px;color:#CBD5E1}
+.q{flex:1;max-width:640px;height:40px;border:1px solid #33415A;background:#18233C;border-radius:8px;display:flex;align-items:center;gap:12px;padding:0 12px;color:#B6C2D4}.q kbd{margin-left:auto;font:500 11px "Geist Mono",monospace;border:1px solid #475674;border-radius:6px;padding:3px 6px}
+.av{width:32px;height:32px;border-radius:50%;background:#1A5AE0;color:#fff;display:grid;place-items:center;font-size:12px;font-weight:600;flex:none}
+.pg{max-width:1280px;margin:0 auto;padding:32px}
+h2{font-size:20px;line-height:28px;font-weight:600;letter-spacing:-.01em}h3{font-size:16px;line-height:24px;font-weight:600}
+.mu{color:#5E6B7C}.sm{font-size:13px}
+.hd{display:flex;justify-content:space-between;align-items:baseline;margin:40px 0 16px}.hd a{color:#1A5AE0;font-weight:500}
+.art{display:block;width:100%;height:100%}
+.lead{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px}
+.feat{position:relative;height:360px;border-radius:20px;overflow:hidden;color:#fff;display:block}
+.feat{background:#071B4D}.feat .art{position:absolute;top:0;left:170px}.feat .tx{position:absolute;left:32px;bottom:32px;width:440px}
+.feat h1{font-size:36px;line-height:42px;font-weight:700;letter-spacing:-.025em;margin:8px 0 12px;text-wrap:balance}
+.feat p{max-width:340px;font-size:15px;line-height:24px;color:#DCE8FF}.feat .btn{margin-top:20px}
+.askc{background:#fff;border:1px solid #E4E8EF;border-radius:20px;padding:24px;display:flex;flex-direction:column}
+.askc .qn{align-self:flex-end;background:#E7EFFF;border-radius:12px;padding:12px;margin:16px 0 12px 32px}
+.src{display:flex;gap:12px;align-items:center;margin-top:12px;font-weight:500}.src div{width:48px;height:36px;border-radius:8px;overflow:hidden;flex:none}
+.askc .in{margin-top:auto;height:44px;border:1px solid #D4DAE4;border-radius:8px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;color:#5E6B7C}
+.topics{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
+.topics a{display:block}.topics .c{height:112px;border-radius:16px;overflow:hidden;margin-bottom:12px}.topics b{font-weight:600;display:block}
+.topics a:hover b,.pop a:hover b,.vid a:hover b{color:#1A5AE0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px}
+.pop li a{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid #E4E8EF}.pop .c{height:52px;border-radius:8px;overflow:hidden}.pop b{font-weight:600;display:block}
+.vid{display:grid;grid-template-columns:1fr 1fr;gap:16px 16px}.vid .c{position:relative;height:136px;border-radius:12px;overflow:hidden;margin-bottom:8px}.vid b{font-weight:600;display:block}
+.play{position:absolute;left:12px;bottom:12px;background:#0B1220;color:#fff;border-radius:6px;padding:4px 8px;font-size:12px;font-weight:500;line-height:16px}
+.bar{position:absolute;left:0;bottom:0;height:4px;background:#93B4FF}
+.cover{position:relative;height:264px;border-radius:20px;overflow:hidden;color:#fff}.cover .art{position:absolute;inset:0}
+.cover .tx{position:absolute;left:32px;bottom:28px;width:600px}.cover h1{font-size:36px;line-height:42px;letter-spacing:-.025em;margin:8px 0 12px;text-wrap:balance}.cover p{color:#DCE8FF}
+.cover .ac{position:absolute;right:24px;top:24px;display:flex;gap:8px}
+.ab{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:48px;margin-top:32px}
+.imp{display:flex;gap:16px;background:#FEF3E2;border-radius:12px;padding:16px;margin:16px 0 32px;color:#7A3A06;font-size:15px;line-height:24px}.imp .i{margin-top:3px}
+.st{display:grid;grid-template-columns:32px minmax(0,1fr);gap:16px;position:relative;padding-bottom:24px}
+.st:not(:last-child):before{content:"";position:absolute;left:15px;top:32px;bottom:0;width:2px;background:#D4DAE4}
+.st.ok:before{background:#10B981!important}
+.n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:600;background:#fff;border:2px solid #D4DAE4;color:#5E6B7C}.ok .n{background:#047857;border-color:#047857;color:#fff}.now .n{background:#1A5AE0;border-color:#1A5AE0;color:#fff}
+.st h3{line-height:32px}.now .bx{background:#fff;border:1px solid #D4DAE4;border-radius:16px;padding:20px 24px 24px;box-shadow:0 2px 4px rgba(15,23,42,.05),0 16px 32px rgba(15,23,42,.07);margin-top:-10px}
+.now p{font-size:15px;line-height:24px;color:#475569}
+.term{background:#0B1220;color:#E6EDF7;border-radius:12px;margin:16px 0;overflow:hidden;font:500 13px/22px "Geist Mono",Consolas,monospace}.term div{display:flex;justify-content:space-between;padding:8px 16px;background:#18233C;color:#B6C2D4;font:500 12px/20px Geist,sans-serif}.term pre{padding:16px;font:inherit}.term i{font-style:normal;color:#8FA3C0}
+.rail h3{margin-bottom:8px}.rail section{margin-bottom:32px}.rail dl div{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #E4E8EF}.rail dt{color:#5E6B7C}.rail dd{font-weight:500}
+@media(max-width:1000px){.shell,.lead,.two,.ab{grid-template-columns:minmax(0,1fr)}.side{display:none}.topics{grid-template-columns:repeat(2,1fr)}.pg,.top{padding-left:16px;padding-right:16px}.feat .tx,.cover .tx{left:20px;right:20px;width:auto}.cover{height:340px}}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="g1" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#0A3BB8"/><stop offset=".55" stop-color="#2F7BFF"/><stop offset="1" stop-color="#A9DDFF"/></linearGradient>
+<linearGradient id="g2" x1="1" y1="1" x2="0" y2="0"><stop stop-color="#062A8C"/><stop offset="1" stop-color="#3FA0FF"/></linearGradient>
+<symbol id="win" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice"><path fill="#071B4D" d="M0 0h400v240H0z"/><g transform="translate(300 150)"><path id="pt" fill="url(#g2)" d="M0 0C-70-30-90-110-30-150 20-110 40-50 0 0"/><use href="#pt" transform="rotate(-62)"/><use href="#pt" transform="rotate(58)"/><path fill="url(#g1)" d="M0 8C-60-10-120-70-84-122-24-112 18-60 0 8"/><path fill="url(#g1)" d="M0 8C70-10 126-64 96-120 30-112-14-60 0 8"/><path fill="url(#g1)" d="M0 14C-30-34-34-96 4-128 40-92 36-32 0 14"/><path fill="url(#g2)" d="M0 10C-50 30-120 20-136-30-84-58-26-40 0 10"/><path fill="url(#g2)" d="M0 10C50 34 120 24 138-26 86-54 28-38 0 10"/><path fill="url(#g1)" d="M0 6C-34 50-90 80-130 60-116 14-60-10 0 6"/><path fill="url(#g1)" d="M0 6C34 50 90 80 130 62 118 16 60-8 0 6"/></g></symbol>
+<symbol id="mail" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice"><path fill="#C2410C" d="M0 0h400v240H0z"/><g transform="rotate(-12 200 120)"><rect x="150" y="10" width="230" height="150" rx="14" fill="#EA6A2A"/><rect x="110" y="50" width="230" height="150" rx="14" fill="#FB9A5B"/><rect x="70" y="90" width="230" height="150" rx="14" fill="#FFE3CC"/><path d="m76 98 109 78L294 98" fill="none" stroke="#C2410C" stroke-width="7"/></g></symbol>
+<symbol id="net" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice"><path fill="#0B4F4A" d="M0 0h400v240H0z"/><path fill="none" stroke="#2FA79B" stroke-width="5" d="M200 120 70 50M200 120 330 40M200 120l150 80M200 120 90 200M200 120V-10M70 50-20 110M330 40l90 50M90 200v60"/><g fill="#8FE3D6"><circle cx="70" cy="50" r="17"/><circle cx="330" cy="40" r="22"/><circle cx="350" cy="200" r="16"/><circle cx="90" cy="200" r="24"/></g><circle cx="200" cy="120" r="42" fill="#E3FBF6"/><circle cx="200" cy="120" r="20" fill="#0B4F4A"/></symbol>
+<symbol id="sec" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice"><path fill="#7F1D3A" d="M0 0h400v240H0z"/><g transform="translate(200 116)"><path fill="#A62B50" d="M0-150 130-100V20C130 100 60 150 0 180-60 150-130 100-130 20V-100z"/><path transform="scale(.72)" fill="#D9557C" d="M0-150 130-100V20C130 100 60 150 0 180-60 150-130 100-130 20V-100z"/><path transform="scale(.44)" fill="#FFE0E9" d="M0-150 130-100V20C130 100 60 150 0 180-60 150-130 100-130 20V-100z"/></g></symbol>
+<symbol id="lin" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice"><path fill="#F2B632" d="M0 0h400v240H0z"/><rect x="60" y="44" width="380" height="240" rx="16" fill="#1C1917"/><g fill="none" stroke-width="12" stroke-linecap="round"><path stroke="#F2B632" d="m96 92 26 22-26 22M146 138h52"/><path stroke="#78716C" d="M96 176h150M96 208h90"/><path stroke="#D6D3D1" d="M272 176h70"/></g></symbol>
+<symbol id="idn" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice"><path fill="#BFD9F5" d="M0 0h400v240H0z"/><circle cx="135" cy="120" r="74" fill="#12386B"/><circle cx="135" cy="120" r="32" fill="#BFD9F5"/><path fill="#12386B" d="M195 100h180v40h-22v36h-34v-36h-26v24h-34v-24h-64z"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="M3 10.500 12 3l9 7.500V21h-6v-7H9v7H3z"/></symbol><symbol id="book" viewBox="0 0 24 24"><path d="M12 6v15M3 4h6a3 3 0 0 1 3 3 3 3 0 0 1 3-3h6v14h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3H3z"/></symbol><symbol id="vidi" viewBox="0 0 24 24"><path d="M3 6h12v12H3zM15 11l6-4v10l-6-4z"/></symbol><symbol id="code" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></symbol><symbol id="chat" viewBox="0 0 24 24"><path d="M21 15a3 3 0 0 1-3 3H8l-5 4V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3z"/></symbol><symbol id="pen" viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16z"/></symbol><symbol id="chart" viewBox="0 0 24 24"><path d="M3 3v18h18M8 17v-5M13 17V7M18 17v-8"/></symbol><symbol id="gear" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol><symbol id="find" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-5-5"/></symbol><symbol id="bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 8 2 8H4s2-2 2-8M10 21h4"/></symbol><symbol id="warn" viewBox="0 0 24 24"><path d="M12 3 2 21h20zM12 10v5M12 18h.01"/></symbol><symbol id="send" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></symbol>
+</defs></svg>
+<div class="shell"><aside class="side"><div class="brand"><svg width="32" height="32" viewBox="0 0 40 40" aria-hidden="true"><path d="M4 11.500 20 20v18L4 29.500z" fill="#1743B8"/><path d="M36 11.500 20 20v18l16-8.500z" fill="#2563EB"/><path d="m20 2 16 9.500L20 20 4 11.500z" fill="#4C84FF"/><path d="m20 7 11.500 6.500L20 20 8.500 13.500z" fill="#fff" opacity=".3"/></svg>TechBase</div>
+<nav><ul id="nav"></ul></nav><div class="up"><b>Import a document</b><span>Turn a Word file or PDF into a runbook.</span><a class="btn" style="width:100%" href="#home">Upload file</a></div></aside>
+<div><header class="top"><div class="q"><svg class="i"><use href="#find"/></svg>Search runbooks, commands, or error codes<kbd>Ctrl K</kbd></div><span style="flex:1"></span><svg class="i"><use href="#bell"/></svg><div class="av">JH</div></header>
+<main class="pg" id="s-home">
+<div class="lead"><a class="feat" href="#article"><svg class="art"><use href="#win"/></svg><div class="tx"><span>Most used this week</span><h1>Fix Sysprep failures on BitLocker drives</h1><p>Check encryption, decrypt the volume, then generalize the image without corrupting it.</p><span class="btn w">Open runbook</span></div></a>
+<div class="askc"><h2>Ask TechBase</h2><div class="qn">Why is a shared mailbox missing in Outlook on the web?</div><p>Automapping only applies to desktop Outlook. On the web, open the mailbox from the profile menu, or add it as a shared folder.</p><a class="src" href="#home"><div><svg class="art"><use href="#mail"/></svg></div>Open a shared mailbox in OWA</a><div class="in">Ask a question<svg class="i"><use href="#send"/></svg></div></div></div>
+<div class="hd"><h2>Browse by topic</h2><a href="#home">All topics</a></div><div class="topics" id="topics"></div>
+<div class="two"><section><div class="hd"><h2>Recently updated</h2><a href="#home">View all</a></div><ul class="pop" id="pop"></ul></section><section><div class="hd"><h2>Watch and learn</h2><a href="#home">All videos</a></div><div class="vid" id="vid"></div></section></div>
+</main>
+<main class="pg" id="s-article" hidden>
+<div class="cover"><svg class="art"><use href="#win"/></svg><div class="ac"><a class="btn w" href="#article"><svg class="i"><use href="#chat"/></svg>Ask</a><a class="btn w" href="#article"><svg class="i"><use href="#pen"/></svg>Edit</a></div><div class="tx"><a href="#home">Windows</a><h1>Fix Sysprep failures on BitLocker drives</h1><p>Joseph H2, updated Dec 17. 5 steps.</p></div></div>
+<div class="ab"><div><h2>When to use this</h2><p style="font-size:15px;line-height:24px;margin-top:8px;color:#334155">Sysprep stops during the generalize phase, or the captured image will not boot, on a machine that was already encrypted.</p><div class="imp"><svg class="i"><use href="#warn"/></svg><p>Decrypting removes BitLocker protection. Keep the device on site until you encrypt it again.</p></div>
+<ol><li class="st ok"><span class="n">✓</span><h3>Open PowerShell as administrator</h3></li><li class="st ok"><span class="n">✓</span><h3>Confirm the drive is encrypted</h3></li>
+<li class="st now"><span class="n">3</span><div class="bx"><h3>Decrypt the system drive</h3><p>Start decryption, then check progress until it reaches 0%.</p><div class="term"><div><span>PowerShell</span><span>Copy</span></div><pre>manage-bde -off C:
+manage-bde -status C:
+
+<i>Conversion Status:    Fully Decrypted
+Percentage Encrypted: 0.0%</i></pre></div><a class="btn" href="#article">Mark done</a> <a class="btn w" href="#article">It didn't work</a></div></li>
+<li class="st"><span class="n">4</span><h3>Run Sysprep with generalize</h3></li><li class="st"><span class="n">5</span><h3>Capture and test the image</h3></li></ol></div>
+<aside class="rail"><section><h3>Watch the fix</h3><div class="vid" style="display:block"><a href="#article"><div class="c" style="height:180px"><svg class="art"><use href="#win"/></svg><span class="play">Play 4:12</span></div></a></div></section>
+<section><h3>Details</h3><dl><div><dt>Article</dt><dd>KB-IT-1024</dd></div><div><dt>Version</dt><dd>1.1</dd></div><div><dt>Applies to</dt><dd>Windows 11</dd></div><div><dt>Worked for</dt><dd>38 of 41 people</dd></div></dl></section><section><h3>Related</h3><ul class="pop" id="rel"></ul></section></aside></div>
+</main></div></div>
+<script>
+const $=s=>document.querySelector(s),art=a=>`<div class="c"><svg class="art" aria-hidden="true"><use href="#${a}"/></svg></div>`;
+$("#nav").innerHTML=[["home","Home"],["book","Runbooks"],["vidi","Videos and courses"],["code","Snippets"],["chat","Assistant"],0,["pen","My drafts"],["chart","Analytics"],["gear","Admin"]].map((x,i)=>x?`<li><a href="#home" data-n="${i}"><svg class="i"><use href="#${x[0]}"/></svg>${x[1]}</a></li>`:"<li><p>Manage</p></li>").join("");
+$("#topics").innerHTML=[["win","Windows",64],["mail","Microsoft 365",51],["net","Networking",38],["sec","Security",29],["idn","Identity",27],["lin","Linux",22]].map(([a,t,n])=>`<a href="#home">${art(a)}<b>${t}</b><span class="mu sm">${n} runbooks</span></a>`).join("");
+const row=([a,t,s])=>`<li><a href="#home">${art(a)}<div><b>${t}</b><span class="mu sm">${s}</span></div></a></li>`;
+$("#pop").innerHTML=[["sec","Retrieve a BitLocker recovery key","Security, updated today"],["net","Restore a dropped site-to-site VPN","Networking, updated yesterday"],["idn","Join a Windows 11 device to Entra ID","Identity, updated Dec 23"],["lin","Extend an LVM volume without downtime","Linux, updated Dec 22"]].map(row).join("");
+$("#rel").innerHTML=[["sec","Retrieve a BitLocker recovery key","Security"],["win","Capture a reference image with DISM","Windows"]].map(row).join("");
+$("#vid").innerHTML=[["idn","Reset MFA for a locked-out user","6:40",60],["net","Trace a DNS failure step by step","9:15",0],["mail","Move a mailbox to Exchange Online","7:02",0],["lin","Read systemd logs with journalctl","5:28",25]].map(([a,t,d,p])=>`<a href="#home"><div class="c"><svg class="art"><use href="#${a}"/></svg><span class="play">Play ${d}</span>${p?`<span class="bar" style="width:${p}%"></span>`:""}</div><b>${t}</b><span class="mu sm">${p?p+"% watched":"New"}</span></a>`).join("");
+function show(){const a=location.hash=="#article";$("#s-home").hidden=a;$("#s-article").hidden=!a;document.querySelectorAll("[data-n]").forEach(e=>e.classList.toggle("on",e.dataset.n==(a?1:0)));scrollTo(0,0)}
+addEventListener("hashchange",show);show();
+</script></body></html>

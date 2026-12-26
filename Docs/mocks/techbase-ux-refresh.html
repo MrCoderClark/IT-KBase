@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TechBase UX refresh mock</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light;
+  --canvas:#F6F8FB;--surface:#FFF;--muted:#F1F4F9;--border:#E4E8EF;--border-strong:#D4DAE4;
+  --fg:#0B1220;--fg-muted:#475569;--fg-subtle:#5E6B7C;
+  --accent:#1A5AE0;--accent-hover:#1548C4;--link:#1A5AE0;--accent-soft:#E7EFFF;--ring:#93B4FF;
+  --warn-fg:#B45309;--warn-soft:#FEF3E2;--ok:#047857;--danger:#B91C1C;
+  --shadow:0 2px 4px rgba(15,23,42,.06),0 16px 32px rgba(15,23,42,.08);
+}
+.dark{color-scheme:dark;
+  --canvas:#0A0F1C;--surface:#0F172A;--muted:#16203A;--border:#1E293B;--border-strong:#33415A;
+  --fg:#E6EDF7;--fg-muted:#A9B6C9;--fg-subtle:#8B9AB0;
+  --link:#86ABFF;--accent-soft:rgba(30,107,255,.16);
+  --warn-fg:#FBBF5C;--warn-soft:rgba(245,158,11,.12);--ok:#4ADEA5;--danger:#FF8A8A;
+  --shadow:0 2px 4px rgba(0,0,0,.3),0 16px 32px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--fg);font:400 14px/20px Geist,Inter,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:left}
+a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline;text-underline-offset:2px}
+:focus{outline:0}:focus-visible{box-shadow:0 0 0 3px var(--ring);border-radius:8px}
+h1,h2,h3,p,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
+h1{font-size:28px;line-height:36px;font-weight:700;letter-spacing:-.02em}
+h2{font-size:16px;line-height:24px;font-weight:600}
+[hidden]{display:none!important}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+kbd{font:500 11px/16px "Geist Mono",Consolas,monospace;border:1px solid var(--border-strong);border-radius:6px;padding:0 6px;color:var(--fg-subtle);white-space:nowrap}
+.sub{color:var(--fg-muted)}.small{font-size:12px;line-height:16px;color:var(--fg-subtle)}
+.num{font-variant-numeric:tabular-nums}
+
+.shell{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100vh}
+aside.nav{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;background:linear-gradient(#0F172A,#0B1220);color:#CBD5E1;padding:16px 12px;border-right:1px solid #1E293B}
+.nav kbd{color:#A9B6C9;border-color:#33415A}
+.brand{display:flex;gap:12px;align-items:center;padding:4px 8px 16px;color:#fff;font-size:18px;font-weight:600}
+.new{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:8px;background:var(--accent);color:#fff;font-weight:600;width:100%}
+.new:hover{background:var(--accent-hover)}.new span{flex:1}
+.nav nav{flex:1;overflow:auto;margin-top:16px;padding:4px}
+.nav li button{display:flex;align-items:center;gap:12px;width:100%;height:36px;padding:0 12px;border-radius:8px;font-weight:500}
+.nav li button:hover{background:rgba(255,255,255,.05);color:#fff}
+.nav li button[aria-current]{background:rgba(30,107,255,.18);color:#fff;box-shadow:inset 3px 0 #1E6BFF}
+.nav li button span{flex:1}.nav li button b{font-weight:500;font-size:12px;color:#A9B6C9}
+.nav .grp{margin:20px 12px 8px;font-size:12px;font-weight:500;color:#8B9AB0}
+.me{display:flex;gap:12px;align-items:center;border-top:1px solid #1E293B;padding:16px 8px 0;color:#fff}
+.av{width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:600;flex:none}
+.me .small{color:#A9B6C9}
+
+.top{position:sticky;top:0;z-index:5;height:56px;display:flex;align-items:center;gap:12px;padding:0 32px;background:var(--canvas);border-bottom:1px solid var(--border)}
+.crumb{flex:1;color:var(--fg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.find{display:flex;align-items:center;gap:8px;width:280px;height:36px;padding:0 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--fg-subtle)}
+.find span{flex:1}
+.ib{width:36px;height:36px;display:grid;place-items:center;border-radius:8px;color:var(--fg-muted);flex:none}.ib:hover{background:var(--muted);color:var(--fg)}
+.page{max-width:1184px;margin:0 auto;padding:32px}
+
+.btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:8px;font-weight:600;border:1px solid var(--border-strong);background:var(--surface);white-space:nowrap}
+.btn:hover{background:var(--muted)}
+.btn.p{background:var(--accent);border-color:var(--accent);color:#fff}.btn.p:hover{background:var(--accent-hover)}
+.gap{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:999px;background:var(--warn-soft);color:var(--warn-fg);font-size:12px;font-weight:500;white-space:nowrap}
+.st{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:500;color:var(--fg-muted)}
+.st:before{content:"";width:8px;height:8px;border-radius:50%;border:2px solid var(--fg-subtle)}
+
+.ask{margin:24px 0 40px;display:flex;align-items:center;gap:12px;height:56px;padding:0 8px 0 16px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface);color:var(--fg-subtle);width:100%;font-size:16px}
+.ask:hover{border-color:var(--link)}.ask span.t{flex:1}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 304px;gap:48px}
+.head{display:flex;align-items:baseline;gap:12px;margin-bottom:8px}.head p{flex:1;color:var(--fg-subtle)}
+.rows li{display:flex;align-items:center;gap:16px;min-height:64px;padding:8px 0;border-top:1px solid var(--border)}
+.rows .m{flex:1;min-width:0}
+.t-link{font-weight:600;color:var(--fg);display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.t-link:hover{color:var(--link)}
+.gaps{display:flex;gap:8px;flex-wrap:wrap}
+.drop{border:1px dashed var(--border-strong);border-radius:16px;padding:24px;background:var(--surface);display:block;width:100%}
+.drop:hover{border-color:var(--link);background:var(--accent-soft)}
+.drop svg{width:24px;height:24px;color:var(--link)}.drop strong{display:block;margin:12px 0 4px;font-size:16px;line-height:24px;font-weight:600}
+.facts{margin-top:32px}.facts div{display:flex;justify-content:space-between;padding:12px 0;border-top:1px solid var(--border);color:var(--fg-muted)}.facts b{color:var(--fg);font-weight:600}
+
+.tabs{display:flex;gap:24px;border-bottom:1px solid var(--border);margin:24px 0 16px}
+.tabs button{padding:8px 0 12px;color:var(--fg-muted);font-weight:500}.tabs button[aria-pressed=true]{color:var(--fg);box-shadow:inset 0 -2px var(--link)}
+.bar{display:flex;gap:8px;align-items:center;min-height:40px;margin-bottom:8px}
+.bar input[type=search]{flex:1;min-width:0;max-width:360px;height:36px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);padding:0 12px}
+input::placeholder{color:var(--fg-subtle);opacity:1}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;font-weight:500;color:var(--fg-subtle);text-align:left;padding:8px}
+td{border-top:1px solid var(--border);padding:8px;height:52px;color:var(--fg-muted)}
+tbody tr:hover{background:var(--muted)}td:first-child,th:first-child{width:40px}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);margin:0;cursor:pointer}
+.empty{padding:48px 0;text-align:center;color:var(--fg-muted)}
+
+.art{display:grid;grid-template-columns:minmax(0,1fr) 272px;gap:56px}
+.ahead{display:flex;gap:24px;align-items:flex-start}.ahead>div:first-child{flex:1}
+.acts{display:flex;gap:8px}
+.meta{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;color:var(--fg-subtle);font-size:13px}
+.ready{display:flex;align-items:center;gap:16px;margin:24px 0 32px;padding:12px 16px;border-radius:12px;background:var(--warn-soft)}
+.ready p{flex:1}.ready strong{color:var(--warn-fg);font-weight:600}
+.prose{font-size:15px;line-height:24px;max-width:720px}
+.prose section{margin-bottom:40px;scroll-margin-top:80px}
+.prose h2{font-size:20px;line-height:28px;margin-bottom:12px}
+.prose ul.b{list-style:disc;padding-left:20px}.prose ul.b li{margin-bottom:8px}
+code{font:500 13px/20px "Geist Mono",Consolas,monospace}
+.prose p code,.prose li code{background:var(--muted);padding:2px 6px;border-radius:6px}
+.stub{display:flex;gap:12px;align-items:center;width:100%;border:1px dashed var(--border-strong);border-radius:12px;padding:12px 16px;color:var(--fg-muted)}
+.stub:hover{border-color:var(--link)}.stub span{flex:1}.stub b{color:var(--link);font-weight:600}
+.step{display:grid;grid-template-columns:28px minmax(0,1fr);gap:16px;margin-bottom:24px}
+.dot{width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:600;font-size:14px}
+.step.done .dot{background:var(--ok);color:var(--canvas)}.step.done h3{color:var(--fg-subtle)}
+.step h3{font-size:16px;line-height:28px;font-weight:600}
+.code{display:flex;align-items:center;gap:12px;margin-top:12px;background:#0B1220;color:#E6EDF7;border:1px solid #1E293B;border-radius:12px;padding:8px 8px 8px 16px}
+.code code{flex:1;overflow-x:auto;white-space:pre}.code button{height:28px;padding:0 12px;border-radius:8px;font-size:12px;font-weight:600;color:#CBD5E1}.code button:hover{background:#1E293B}
+.rail{position:sticky;top:88px;align-self:start}
+.rail nav a{display:block;padding:6px 12px;color:var(--fg-muted);border-left:2px solid var(--border)}.rail nav a:hover{color:var(--fg);border-color:var(--link);text-decoration:none}
+.prog{height:4px;border-radius:4px;background:var(--border);margin:8px 0 24px;overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--ok);transition:width .24s}
+.help{display:flex;align-items:center;gap:12px;border-top:1px solid var(--border);padding-top:24px}.help p{flex:1;font-weight:600}
+
+.menu{position:absolute;z-index:20;min-width:248px;padding:8px;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface);color:var(--fg);box-shadow:var(--shadow)}
+.menu button{display:flex;gap:12px;align-items:center;width:100%;min-height:40px;padding:8px 12px;border-radius:8px}.menu button:hover{background:var(--muted)}
+.menu .d{color:var(--danger)}
+dialog{margin:12vh auto auto;width:min(640px,92vw);padding:0;border:1px solid var(--border-strong);border-radius:16px;background:var(--surface);color:var(--fg);box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(5,9,18,.6)}
+dialog input{width:100%;height:56px;padding:0 20px;border:0;border-bottom:1px solid var(--border);background:none;font-size:16px}
+dialog input:focus-visible{box-shadow:none}
+#res{padding:8px;max-height:360px;overflow:auto}
+#res button{display:flex;gap:12px;align-items:center;width:100%;min-height:44px;padding:0 12px;border-radius:8px}#res button span{flex:1}
+#res button:hover,#res button.on{background:var(--accent-soft)}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:12px 16px;border-radius:12px;background:#0B1220;color:#fff;border:1px solid #33415A;z-index:30}
+.burger{display:none}
+@media(max-width:1080px){.cols,.art{grid-template-columns:minmax(0,1fr);gap:32px}.rail{position:static;order:-1}.rail nav,.rail .facts{display:none}.ahead{flex-direction:column}}
+@media(max-width:820px){.shell{grid-template-columns:minmax(0,1fr)}aside.nav{display:none}.open aside.nav{display:flex;position:fixed;z-index:15;width:264px}.burger{display:grid}.page{padding:24px 16px}.top{padding:0 16px}.find{width:auto}.find span,.find kbd,.hide-s{display:none}.rows li,.ready{flex-wrap:wrap}.rows .m{flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6v15M3 4h6a3 3 0 0 1 3 3 3 3 0 0 1 3-3h6v14h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3H3z"/></symbol>
+<symbol id="code" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></symbol>
+<symbol id="cap" viewBox="0 0 24 24"><path d="m2 9 10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5"/></symbol>
+<symbol id="tag" viewBox="0 0 24 24"><path d="M3 3h9l9 9-9 9-9-9zM7.5 7.5h.01"/></symbol>
+<symbol id="chat" viewBox="0 0 24 24"><path d="M21 15a3 3 0 0 1-3 3H8l-5 4V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3z"/></symbol>
+<symbol id="chart" viewBox="0 0 24 24"><path d="M3 3v18h18M8 17v-5M13 17V7M18 17v-8"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H6zM14 2v6h5M9 13h7M9 17h5"/></symbol>
+<symbol id="video" viewBox="0 0 24 24"><path d="M3 6h12v12H3zM15 11l6-4v10l-6-4z"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-5-5"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 8 2 8H4s2-2 2-8M10 21h4"/></symbol>
+<symbol id="dots" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
+<symbol id="menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+<symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></symbol>
+</defs></svg>
+
+<div class="shell" id="shell">
+<aside class="nav" aria-label="Sidebar">
+  <div class="brand">
+    <svg width="32" height="32" viewBox="0 0 40 40" aria-hidden="true"><path d="M4 11.5 20 20v18L4 29.5z" fill="#1743B8"/><path d="M36 11.5 20 20v18l16-8.5z" fill="#2563EB"/><path d="m20 2 16 9.5L20 20 4 11.5z" fill="#4C84FF"/><path d="m20 7 11.5 6.5L20 20 8.500 13.500z" fill="#fff" opacity=".28"/></svg>
+    TechBase
+  </div>
+  <button class="new" data-menu="create" aria-haspopup="menu"><svg class="i"><use href="#plus"/></svg><span>New</span></button>
+  <nav aria-label="Main"><ul id="nav"></ul></nav>
+  <div class="me"><div class="av">JH</div><div>Joseph H2<div class="small">Admin</div></div></div>
+</aside>
+
+<div>
+<header class="top">
+  <button class="ib burger" id="burger" aria-label="Open navigation"><svg class="i"><use href="#menu"/></svg></button>
+  <div class="crumb" id="crumb"></div>
+  <button class="find" data-pal aria-label="Search"><svg class="i"><use href="#search"/></svg><span>Search</span><kbd>Ctrl K</kbd></button>
+  <button class="ib" aria-label="Notifications" data-toast="Notifications open here"><svg class="i"><use href="#bell"/></svg></button>
+  <button class="ib" id="theme" aria-label="Switch theme"><svg class="i"><use href="#moon"/></svg></button>
+</header>
+
+<main>
+<div class="page" data-screen="home">
+  <h1>What are you trying to fix?</h1>
+  <button class="ask" data-pal><svg class="i"><use href="#search"/></svg><span class="t">Search articles or ask a question</span><kbd class="hide-s">Ctrl K</kbd></button>
+  <div class="cols">
+    <section>
+      <div class="head"><h2>Finish your drafts</h2><p>7 open, none published yet</p><a href="#library">View all</a></div>
+      <ul class="rows" id="drafts"></ul>
+    </section>
+    <div>
+      <button class="drop" data-toast="File picker opens here"><svg class="i"><use href="#up"/></svg><strong>Import a document</strong><span class="sub">Drop a Word file or PDF here, or click to browse. You review the draft before anything is published.</span></button>
+      <div class="facts num"><h2 style="margin-bottom:8px">Library</h2>
+        <div>Published<b>0</b></div><div>In review<b>0</b></div><div>Without a category<b>6 of 7</b></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="page" data-screen="library" hidden>
+  <h1>Articles</h1>
+  <div class="tabs num" id="tabs"><button aria-pressed="true" data-tab="all">All 7</button><button aria-pressed="false" data-tab="draft">Drafts 7</button><button aria-pressed="false" data-tab="review">In review 0</button><button aria-pressed="false" data-tab="pub">Published 0</button></div>
+  <div class="bar" id="filters"><input type="search" id="q" aria-label="Filter articles" placeholder="Filter by title or category"><label class="btn"><input type="checkbox" id="nocat">No category</label></div>
+  <div class="bar" id="bulk" hidden><strong id="bn" style="flex:1"></strong><button class="btn" data-toast="Category picker opens here">Set category</button><button class="btn" data-toast="Tag picker opens here">Add tags</button><button class="btn" id="clear">Clear</button></div>
+  <table><thead><tr><th><input type="checkbox" id="all" aria-label="Select all articles"></th><th>Title</th><th class="hide-s">Status</th><th class="hide-s">To finish</th><th>Updated</th><th><span class="hide-s">Actions</span></th></tr></thead><tbody id="tb"></tbody></table>
+  <div class="empty" id="empty" hidden></div>
+</div>
+
+<div class="page" data-screen="article" hidden>
+  <div class="ahead">
+    <div><h1>Unable to Run Sysprep</h1><p class="sub" style="font-size:15px;line-height:24px;margin-top:8px;max-width:680px">Sysprep fails on BitLocker-encrypted drives. Verify encryption status and decrypt the volume before running Sysprep.</p>
+      <div class="meta"><span class="st">Draft</span><span>Joseph H2</span><span>Updated Dec 17, 2026</span><span>1 min read</span></div></div>
+    <div class="acts"><button class="btn" data-toast="Assistant panel opens beside the article"><svg class="i"><use href="#chat"/></svg>Ask</button><button class="btn p" data-toast="Editor opens here">Edit</button><button class="ib" data-menu="more" aria-haspopup="menu" aria-label="More actions"><svg class="i"><use href="#dots"/></svg></button></div>
+  </div>
+  <div class="ready"><p><strong>4 things left before you publish:</strong> category, tags, prerequisites, troubleshooting.</p><button class="btn" data-toast="Jumps to the first missing item in the editor">Finish draft</button></div>
+  <div class="art">
+    <div class="prose">
+      <section id="overview"><h2>Overview</h2><ul class="b"><li><code>sysprep /generalize</code> fails or errors out during the generalize phase</li><li>Sysprep completes but the image fails or the drive becomes unreadable</li><li>Reimaging or cloning a machine that was already encrypted</li></ul></section>
+      <section id="pre"><h2>Prerequisites</h2><button class="stub" data-toast="Editor opens at Prerequisites"><span>Only editors see this. List the access and tools readers need first.</span><b>Add</b></button></section>
+      <section id="steps"><h2>Steps</h2><div id="stepl"></div></section>
+      <section id="verify"><h2>Verification</h2><p>Run the status check again. Continue with Sysprep once it reports <code>Fully Decrypted</code>.</p><div class="code"><code>manage-bde -status C:</code><button data-copy>Copy</button></div></section>
+      <section id="trouble"><h2>Troubleshooting</h2><button class="stub" data-toast="Editor opens at Troubleshooting"><span>Only editors see this. Note common failures and how to recover.</span><b>Add</b></button></section>
+      <div class="help"><p>Did this fix it?</p><button class="btn" data-toast="Thanks, recorded as helpful">Yes</button><button class="btn" data-toast="Asks what went wrong">No</button></div>
+    </div>
+    <div class="rail">
+      <div class="num"><b style="font-weight:600" id="pt">0 of 3 steps done</b><div class="prog"><i id="pb"></i></div></div>
+      <nav aria-label="On this page"><a href="#overview">Overview</a><a href="#pre">Prerequisites</a><a href="#steps">Steps</a><a href="#verify">Verification</a><a href="#trouble">Troubleshooting</a></nav>
+      <div class="facts num"><div>Category<a href="#" data-toast="Category picker opens here">Add</a></div><div>Tags<a href="#" data-toast="Tag picker opens here">Add</a></div><div>Version<b>1.1</b></div><div>Views<b>4</b></div><div>Access<b>Library default</b></div></div>
+    </div>
+  </div>
+</div>
+</main>
+</div>
+</div>
+
+<div class="menu" id="m-create" role="menu" hidden>
+  <button role="menuitem" data-toast="Editor opens with a blank runbook"><svg class="i"><use href="#file"/></svg>Article</button>
+  <button role="menuitem" data-toast="File picker opens here"><svg class="i"><use href="#up"/></svg>Import Word or PDF</button>
+  <button role="menuitem" data-toast="Video upload opens here"><svg class="i"><use href="#video"/></svg>Video</button>
+  <button role="menuitem" data-toast="Snippet editor opens here"><svg class="i"><use href="#code"/></svg>Snippet</button>
+</div>
+<div class="menu" id="m-more" role="menu" hidden>
+  <button role="menuitem" data-toast="Share dialog opens here">Share</button>
+  <button role="menuitem" data-toast="PDF downloads here">Download PDF</button>
+  <button role="menuitem" data-toast="New page is created under this one">Add child page</button>
+  <button role="menuitem" data-toast="Version history opens here">Version history</button>
+  <button role="menuitem" class="d" data-toast="Asks for confirmation before deleting"><svg class="i"><use href="#trash"/></svg>Delete article</button>
+</div>
+<dialog id="pal" aria-label="Search"><input id="pq" aria-label="Search articles or ask a question" placeholder="Search articles or ask a question" autocomplete="off"><div id="res"></div></dialog>
+<div class="toast" role="status" id="toast" hidden></div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ico=n=>`<svg class="i" aria-hidden="true"><use href="#${n}"/></svg>`;
+const A=[["Small Vid Test","","Dec 22"],["Interview Tim Moritz Hector","","Dec 18"],["Help","","Dec 18"],["Another Test","Linux","Dec 18"],["Testing","","Dec 18"],["Unable to Run Sysprep","","Dec 17"],["Original_recording5","","Dec 17"]].map(([t,c,d])=>({t,c,d,g:[...(c?[]:["Category"]),"Tags",...(t.includes("Sysprep")?["2 sections"]:[])]}));
+const gaps=a=>`<div class="gaps">${a.g.map(g=>`<span class="gap">${g}</span>`).join("")}</div>`;
+const open=a=>a.t.includes("Sysprep")?'data-go="article"':'data-toast="The mock includes one article: Unable to Run Sysprep"';
+
+const N=[["home","Home","home"],["library","Articles","book","7"],[0,"Snippets","code"],[0,"Courses","cap"],[0,"Categories and tags","tag"],[0,"Assistant","chat"],["Manage"],[0,"Analytics","chart"],[0,"Admin settings","gear"]];
+$("#nav").innerHTML=N.map(([k,l,i,c])=>l?`<li><button ${k?`data-go="${k}"`:`data-toast="${l} is not part of this mock"`}>${ico(i)}<span>${l}</span>${c?`<b class="num">${c}</b>`:""}</button></li>`:`<li class="grp">${k}</li>`).join("");
+$("#drafts").innerHTML=[5,0,1,2,3].map(i=>A[i]).map(a=>`<li><div class="m"><button class="t-link" ${open(a)}>${a.t}</button><div class="small">${a.c||"No category"}, updated ${a.d}</div></div><div class="gaps"><span class="small" style="align-self:center">Missing</span>${a.g.map(g=>`<span class="gap">${g}</span>`).join("")}</div><button class="btn" aria-label="Continue ${a.t}" ${open(a)}>Continue</button></li>`).join("");
+
+const sel=new Set();let tab="all";
+function lib(){
+  const q=$("#q").value.trim().toLowerCase();
+  const r=A.filter(a=>(tab=="all"||tab=="draft")&&(a.t+" "+a.c).toLowerCase().includes(q)&&(!$("#nocat").checked||!a.c));
+  $("#tb").innerHTML=r.map(a=>`<tr><td><input type="checkbox" data-sel="${a.t}" aria-label="Select ${a.t}" ${sel.has(a.t)?"checked":""}></td><td><button class="t-link" ${open(a)}>${a.t}</button><span class="small">${a.c||"No category"}</span></td><td class="hide-s"><span class="st">Draft</span></td><td class="hide-s">${gaps(a)}</td><td class="num">${a.d}</td><td><button class="ib" data-menu="more" aria-haspopup="menu" aria-label="Actions for ${a.t}">${ico("dots")}</button></td></tr>`).join("");
+  $("table").hidden=!r.length;$("#empty").hidden=!!r.length;
+  $("#empty").textContent=tab=="pub"?"Nothing published yet. Finish a draft to publish your first article.":tab=="review"?"Nothing is waiting for review.":"No articles match. Clear the filter to see all 7.";
+  $("#all").checked=r.length>0&&r.every(a=>sel.has(a.t));
+  $("#bulk").hidden=!sel.size;$("#filters").hidden=!!sel.size;$("#bn").textContent=sel.size+" selected";
+}
+const S=[["Open an elevated prompt","Run Command Prompt or PowerShell as administrator on the affected machine."],["Check encryption on the system drive","","manage-bde -status C:"],["Decrypt the drive","Decryption runs in the background. Wait until it finishes before you run Sysprep.","manage-bde -off C:"]],done=new Set();
+function steps(){
+  $("#stepl").innerHTML=S.map(([t,b,c],i)=>`<div class="step ${done.has(i)?"done":""}"><button class="dot" data-step="${i}" aria-pressed="${done.has(i)}" aria-label="Mark step ${i+1} done">${done.has(i)?"✓":i+1}</button><div><h3>${t}</h3>${b?`<p class="sub">${b}</p>`:""}${c?`<div class="code"><code>${c}</code><button data-copy>Copy</button></div>`:""}</div></div>`).join("");
+  $("#pt").textContent=`${done.size} of 3 steps done`;$("#pb").style.width=done.size/3*100+"%";
+}
+function go(k){
+  $$("[data-screen]").forEach(e=>e.hidden=e.dataset.screen!=k);
+  $$("#nav [data-go]").forEach(b=>b.dataset.go==(k=="article"?"library":k)?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  $("#crumb").innerHTML=k=="article"?'<a href="#library">Articles</a> / Unable to Run Sysprep':k=="home"?"Home":"Articles";
+  $(".find").hidden=k=="home";
+  $("#shell").classList.remove("open");scrollTo(0,0);
+}
+let tt;function toast(m){$("#toast").textContent=m;$("#toast").hidden=false;clearTimeout(tt);tt=setTimeout(()=>$("#toast").hidden=true,2400)}
+function closeMenus(){$$(".menu").forEach(m=>m.hidden=true)}
+let trigger;function menu(b){
+  const m=$("#m-"+b.dataset.menu),was=!m.hidden&&trigger==b;closeMenus();if(was)return;trigger=b;m.hidden=false;
+  const r=b.getBoundingClientRect();m.style.top=r.bottom+scrollY+8+"px";m.style.left=Math.max(8,Math.min(r.left,document.documentElement.clientWidth-m.offsetWidth-16))+"px";m.querySelector("button").focus({preventScroll:true});
+}
+let cur=0;function find(){
+  const q=$("#pq").value.trim(),r=A.filter(a=>a.t.toLowerCase().includes(q.toLowerCase())).slice(0,5);
+  $("#res").innerHTML=r.map(a=>`<button ${open(a)}>${ico("file")}<span>${a.t}</span><span class="small" style="flex:none">Draft</span></button>`).join("")+(q?`<button data-toast="Assistant answers from your articles">${ico("chat")}<span>Ask the assistant: ${esc(q)}</span></button>`:`<button data-toast="Editor opens with a blank runbook">${ico("plus")}<span>New article</span></button><button data-toast="File picker opens here">${ico("up")}<span>Import Word or PDF</span></button>`);
+  cur=0;mark();
+}
+function mark(){$$("#res button").forEach((b,i)=>{b.classList.toggle("on",i==cur);if(i==cur)b.scrollIntoView({block:"nearest"})})}
+function palette(){closeMenus();if(!$("#pal").open)$("#pal").showModal();$("#pq").value="";find();$("#pq").focus()}
+
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button,a");
+  if(e.target==$("#pal"))$("#pal").close();
+  if(b?.dataset.menu)return menu(b);
+  closeMenus();if(!b)return;
+  if(b.getAttribute("href")=="#library"){e.preventDefault();return go("library")}
+  const d=b.dataset;
+  if("pal" in d)return palette();
+  if(d.go||d.toast)$("#pal").close();
+  if(d.go)go(d.go);
+  if(d.toast){e.preventDefault();toast(d.toast)}
+  if(d.step){const i=+d.step;done.has(i)?done.delete(i):done.add(i);steps();$(`[data-step="${i}"]`).focus()}
+  if("copy" in d){navigator.clipboard?.writeText(b.previousElementSibling.textContent).then(()=>{b.textContent="Copied";setTimeout(()=>b.textContent="Copy",1500)},()=>toast("Copy failed. Select the command and press Ctrl+C."))}
+  if(d.tab){tab=d.tab;$$("#tabs button").forEach(x=>x.setAttribute("aria-pressed",x==b));lib()}
+});
+document.addEventListener("change",e=>{
+  const t=e.target;if(t.dataset.sel){t.checked?sel.add(t.dataset.sel):sel.delete(t.dataset.sel);lib()}
+  if(t.id=="all"){$$("[data-sel]").forEach(x=>t.checked?sel.add(x.dataset.sel):sel.delete(x.dataset.sel));lib()}
+  if(t.id=="nocat")lib();
+});
+document.addEventListener("keydown",e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=="k"){e.preventDefault();palette()}
+  if(e.key=="Escape"&&$$(".menu").some(m=>!m.hidden)){closeMenus();trigger?.focus()}
+});
+$("#pq").addEventListener("input",find);
+$("#pq").addEventListener("keydown",e=>{const b=$$("#res button");if(e.key=="ArrowDown"||e.key=="ArrowUp"){e.preventDefault();cur=(cur+(e.key=="ArrowDown"?1:-1)+b.length)%b.length;mark()}if(e.key=="Enter"){e.preventDefault();b[cur]?.click()}});
+$("#q").addEventListener("input",lib);
+$("#clear").onclick=()=>{sel.clear();lib()};
+$("#theme").onclick=()=>document.documentElement.classList.toggle("dark");
+$("#burger").onclick=()=>$("#shell").classList.toggle("open");
+lib();steps();go("home");
+</script>
+</body>
+</html>

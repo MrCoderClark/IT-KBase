@@ -10,7 +10,7 @@ Do not start an item further down because it looks smaller. The ingestion path i
 
 Word import already lands a draft, keeps pictures on numbered steps, and fills a blank Overview, Verification, and Troubleshooting. Spec: `Docs/specs/05-ai-ingestion.md`.
 
-1. ✅ **PDF into the same draft.** Same Import / queue path as Word. `pdfplumber` maps headings and numbered lines; scanned picture pages are noted in Overview and skipped. ✅ Unstructured fallback on primary parse failure (`feat/ingest-unstructured`, 2026-11-02). OCR is post-pilot.
+1. ✅ **PDF into the same draft.** Same Import / queue path as Word. `pdfplumber` maps headings and numbered lines; scanned picture pages are noted in Overview and skipped. ✅ Unstructured fallback on primary parse failure (`feat/ingest-unstructured`, 2026-11-02). OCR is deferred.
 2. ✅ **Structure call with one repair.** `KBExtractor` Protocol + `OpenAICompatibleExtractor` + `FakeExtractor` (`backend/extractors/`). Invalid JSON gets one repair, then the parser draft is kept. A section already in the file is still kept. ✅ Segmenter candidate kinds (`backend/parse/segments.py`, 2026-11-02). ✅ Post-extract validate + low-confidence / `succeeded_with_warnings` (`feat/ingest-validate`, 2026-11-02).
 3. ✅ **Store the file, then start a job.** Checked 2026-10-27. `Scan_To_Network_Share.docx` was stored, `POST /ingest` returned the job, and `/kb/scan-to-network-share` opened as a draft with an overview and eight steps. The stepper is item 4.
 4. ✅ **Live progress.** Checked 2026-10-27. `Reset Local Computer Account Passwordv2.docx` moved through the stepper and opened `/kb/reset-local-admin-password` as a draft. Redis streams wait for the queue.
@@ -37,7 +37,7 @@ Search, category pages, and tag pages already work. Spec: `Docs/specs/04-feature
 12. ✅ **Tags.** Checked 2026-10-28. Create, rename, and merge on `/tags`. Delete stays blocked while a tag is on an article.
 13. ✅ **Category merge and color.** Checked 2026-10-28. Merge and optional chip color on `/categories`; delete stays blocked while a category has articles.
 14. ✅ **Filters inside search.** Checked 2026-10-28. Category, status, and updated-within narrow `/kb` (URL) and FTS, not only the rows already on screen.
-15. ✅ **Related articles by the text.** Checked 2026-10-28. Right rail ranks by FTS (title/tags/summary) with same-category boost; category/library fill for shortfalls. Embeddings stay post-pilot. Manual curated links not in this step.
+15. ✅ **Related articles by the text.** Checked 2026-10-28. Right rail ranks by FTS (title/tags/summary) with same-category boost; category/library fill for shortfalls. Embeddings stay deferred. Manual curated links not in this step.
 
 ## 5. Finish the page system
 
@@ -62,7 +62,7 @@ Login, roles, MFA, passkeys, users, and settings already work. Spec: `Docs/specs
 - ✅ **Slack publish webhook.** Checked 2026-10-29. Real Test + post on publish when Slack is enabled.
 - ✅ **Modular integrations UI.** Checked 2026-10-29. Catalog templates + DB-owned instances; Add via UI; Generic webhook; publish fan-out.
 
-## 7. Hardening, then pilot
+## 7. Hardening
 
 24. ✅ **CI.** Checked 2026-10-29 locally. GitHub Actions on PR/main: frontend lint + typecheck + `tsx --test`; backend ruff + pytest.
 25. ✅ **Generated API client.** OpenAPI → `frontend/lib/api/generated/ingestion.ts`; CI fails on drift.
@@ -73,15 +73,13 @@ Login, roles, MFA, passkeys, users, and settings already work. Spec: `Docs/specs
 30. ✅ **Visual check.** Checked 2026-10-29. Playwright baselines for public + signed-in article (`pnpm test:visual`, `Docs/specs/15-visual-regression.md`).
 31. ✅ **Load.** Checked 2026-10-30. Article SSR health gate + 100 concurrent ingest (`Docs/specs/16-load.md`). Roadmap 1k rps remains a CDN/cache follow-up.
 32. ✅ **Security review.** Checked 2026-10-30. ASVS L1 checklist (`Docs/specs/17-security-asvs-l1.md`); prod `pnpm audit` + `pip-audit` clean; origin checks on mutating `/api/*`.
-33. 🟡 **Pilot.** Scaffold ready (`Docs/specs/18-pilot.md`, `Docs/pilot/go-no-go.md`): D1–D3 set, env/seed/headers accepted. Live Evidence + Go/No-Go when IT admins Create/Import.
+## Settled decisions
 
-## Decide before the pilot, do not build yet
-
-- ✅ Single tenant for the pilot (2026-10-30). Multi-tenant / tenant id stays post-pilot.
+- ✅ Single tenant (2026-10-30). Multi-tenant deferred.
 - ✅ Primary production LLM = current OpenAI-compatible (`AI_*` / OpenRouter) stack; interface stays pluggable (2026-10-30).
-- ✅ Pilot auth = current methods (password + optional MFA/passkeys); Entra/OIDC post-pilot (2026-10-30).
+- ✅ Auth = current methods (password + optional MFA/passkeys); Entra/OIDC deferred (2026-10-30).
 
-## After the pilot
+## Deferred
 
 From `Docs/specs/08-roadmap.md`. Not part of the order above.
 
@@ -96,4 +94,4 @@ From `Docs/specs/08-roadmap.md`. Not part of the order above.
 - A native mobile app
 - A public portal with a curated subset
 
-SSO (OIDC and SAML) is in the auth spec as a later phase. Build it only if the pilot decision above says it is required.
+SSO (OIDC and SAML) is in the auth spec as a later phase. Build it only when the user asks for it.

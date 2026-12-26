@@ -2,7 +2,7 @@
 
 > Living document. Update on every meaningful change. Keep entries terse — one line each. Link to specs/PRs rather than restating them.
 
-Last updated: 2026-12-26 (feat/inngest-admin-observability)
+Last updated: 2026-12-26 (main; pilot track dropped)
 
 Build order for what is left: [Docs/suggested-order.md](Docs/suggested-order.md). Check an item there when it ships, and move the matching line in this file.
 
@@ -17,12 +17,11 @@ Legend: `✅ done` · `🟡 in-progress` · `⬜ todo` · `⛔ blocked` · `🧪
 | M0 | Foundations: specs + repo scaffold | Week 1        | ✅ (external Postgres/Redis/S3; no in-repo compose) |
 | M1 | Article detail view matches mock   | Week 3        | ✅ |
 | M2 | Create / edit article (manual)     | Week 4        | ✅ |
-| M3 | Word/PDF ingestion → draft article | Week 6        | ✅ (OCR post-pilot; OTel dashboards → M7) |
+| M3 | Word/PDF ingestion → draft article | Week 6        | ✅ (OCR deferred; OTel dashboards → M7) |
 | M4 | Search, categories, tags           | Week 7        | ✅ |
-| M5 | Auth, roles, admin console         | Week 8        | ✅ (OIDC/SAML/orgs post-pilot) |
+| M5 | Auth, roles, admin console         | Week 8        | ✅ (OIDC/SAML/orgs deferred) |
 | M6 | Analytics, feedback, versioning    | Week 10       | ✅ |
 | M7 | Hardening, a11y audit, perf        | Week 11       | 🟡 (1k rps CDN/cache; Prometheus metrics later) |
-| M8 | Pilot release to internal IT       | Week 12       | 🟡 scaffold done; live Evidence deferred |
 
 ---
 
@@ -121,7 +120,7 @@ Legend: `✅ done` · `🟡 in-progress` · `⬜ todo` · `⛔ blocked` · `🧪
 - ✅ Word parse returns a draft and the editor opens. A numbered procedure becomes steps and keeps pictures with the step.
 - ✅ Python: DOCX parser (`POST /v1/parse/docx`, headings → sections). Service starts on port 8080 (`auth-py` is a path dependency).
 - ✅ Python: PDF parser (`POST /v1/parse/pdf`, pdfplumber) + `/ingest` for stored PDFs. Picture/scanned pages noted in Overview; scan-only PDFs refused. Checked on `feat/pdf-ingest`.
-- ✅ Unstructured fallback when python-docx / pdfplumber raise: partition → assemble draft, `lowFidelitySource` + warning, continue pipeline. Checked on `feat/ingest-unstructured`. OCR stays post-pilot.
+- ✅ Unstructured fallback when python-docx / pdfplumber raise: partition → assemble draft, `lowFidelitySource` + warning, continue pipeline. Checked on `feat/ingest-unstructured`. OCR deferred.
 - ✅ Segmenter: H1/H2 opens a segment with `candidateKind` suggestion; attached as `ingestSegments` on the parser draft; extract prompt + artifacts consume it. Checked on `feat/ingest-segmenter`.
 - ✅ `KBExtractor` Protocol + `OpenAICompatibleExtractor` + `FakeExtractor` (`backend/extractors/`). Parse/ingest calls `get_extractor().structure`. A section the text does not support stays empty; invalid JSON gets one repair, then the parser draft is kept. Checked on `feat/kb-extractor`.
 - ✅ Python: one repair pass on invalid structure JSON + post-extract validate (title/sections/images/callouts); low-confidence parser fallback + `succeeded_with_warnings`. Checked on `feat/ingest-validate`.
@@ -277,20 +276,19 @@ Decided 2026-11-02: Q1 readers get A1–A7; Q3 assistant uses its own `ASSISTANT
 | 2026-10-14 | Opaque server sessions in Postgres, not a browser JWT or Auth.js | Logout and role change must revoke access. FastAPI checks a 60s HMAC assertion and does not open the auth tables. [ADR 0001](Docs/specs/adr/0001-server-managed-sessions.md) |
 | 2026-10-14 | Login required, with a per-article public flag | Published + `visibility=public` is the only anonymous read. The rest of the app stays behind the session |
 | 2026-10-29 | Locked stack recorded as ADR 0003 | Next 16, FastAPI, Prisma 6, Tailwind/shadcn, uv/pnpm, OpenAPI→TS; alternatives need a new ADR. [ADR 0003](Docs/specs/adr/0003-stack-choices.md) |
-| 2026-10-30 | Pilot is single-tenant | No tenant id in schema for M8; multi-tenant stays post-pilot. |
 | 2026-10-30 | Prod LLM = current OpenAI-compatible stack | Same `AI_*` / OpenRouter path as local; interface stays pluggable. |
-| 2026-10-30 | Pilot auth = password + optional MFA/passkeys | Entra/OIDC not required for M8; stays post-pilot. |
-| 2026-10-30 | Pilot uses current local env as-is | No separate preview host to start; GA may still want TLS/dedicated host. |
+| 2026-10-30 | Single-tenant | No tenant id in schema; multi-tenant deferred. |
+| 2026-10-30 | Auth = password + optional MFA/passkeys | Entra/OIDC deferred. |
 | 2026-11-02 | pgvector + section chunks for AI Assistant retrieval, hybrid with FTS from AI-1 | Covers paraphrased questions as well as exact error codes; one datastore keeps permission filtering in one SQL statement. [ADR 0004](Docs/specs/adr/0004-pgvector-hybrid-retrieval.md) |
 
 ---
 
 ## 10. Open questions
 
-- ✅ Single-tenant for pilot (2026-10-30). Multi-tenant later.
+- ✅ Single-tenant (2026-10-30). Multi-tenant deferred.
 - ✅ Primary prod LLM = current OpenAI-compatible (`AI_*`) stack (2026-10-30).
-- ✅ Pilot SSO not required — current auth methods (2026-10-30).
-- ⬜ PDF OCR for scanned docs — deferred post-pilot unless pilot evidence says otherwise?
+- ✅ SSO not required — current auth methods (2026-10-30).
+- ⬜ PDF OCR for scanned docs — deferred.
 
 ---
 

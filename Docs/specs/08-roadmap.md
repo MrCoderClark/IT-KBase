@@ -47,14 +47,14 @@ Deliverable-oriented. Dates were relative to kickoff (Week 1). Each milestone ha
 
 ---
 
-## M3 — Ingestion (Week 5–6) — ✅ (OCR post-pilot)
+## M3 — Ingestion (Week 5–6) — ✅ (OCR deferred)
 
 **Outcome**: a user can upload a DOCX or PDF, see live progress, and land in a structured draft within ~60s for a 10-page doc.
 
 - ✅ Upload UI (dropzone, presign, S3 PUT).
 - ✅ BullMQ queue + Node worker (`pnpm worker:ingest`) calling FastAPI; Redis stream `jobs:{id}:events` for SSE. Without `REDIS_URL`, stream route still runs in-process.
 - ✅ DOCX parser (python-docx).
-- ✅ PDF parser (pdfplumber); scanned pages noted and skipped; ✅ unstructured fallback on primary parse failure (`lowFidelitySource`); OCR post-pilot.
+- ✅ PDF parser (pdfplumber); scanned pages noted and skipped; ✅ unstructured fallback on primary parse failure (`lowFidelitySource`); OCR deferred.
 - ✅ Segment → candidate section heuristic (`backend/parse/segments.py`; kinds are suggestions for the LLM).
 - ✅ Structure via `KBExtractor` (`OpenAICompatibleExtractor` default, `FakeExtractor` for tests) + one repair.
 - ✅ Pydantic / JSON validation with one-shot repair + post-extract checks (`backend/parse/validate.py`).
@@ -75,7 +75,7 @@ Deliverable-oriented. Dates were relative to kickoff (Week 1). Each milestone ha
 - ✅ Categories admin: CRUD + merge (+ color).
 - ✅ Tags admin: CRUD + merge.
 - ✅ `/categories/[slug]` and `/tags/[slug]` listing pages.
-- ✅ Related articles by FTS (embeddings post-pilot).
+- ✅ Related articles by FTS (embeddings deferred).
 
 ---
 
@@ -97,7 +97,7 @@ Phase B:
 
 - ✅ MFA and recovery codes; passkeys. Optional; same session cookie.
 - ⬜ Permissions finer than the four roles; organizations.
-- ⬜ OIDC (Entra ID, Google Workspace) and SAML 2.0 — **post-pilot** (pilot uses password + optional MFA/passkeys).
+- ⬜ OIDC (Entra ID, Google Workspace) and SAML 2.0 — **deferred** (current auth = password + optional MFA/passkeys).
 - ✅ Users admin, settings, and the integrations shell (Slack publish live; other connectors stub/config).
 - ✅ CSP, HSTS, and the remaining security headers (`proxy.ts`).
 
@@ -130,24 +130,11 @@ Also shipped in this era (specs 09–12): page tree, field notes (replies/@menti
 
 ---
 
-## M8 — Pilot (Week 12) — 🟡 scaffold
-
-**Outcome**: internal IT team adopts it.
-
-- 🟡 Rollout: **single-tenant**, current local env as-is; checklist in `18-pilot.md`.
-- 🟡 Content: IT admins **Create** and/or **Import** (Evidence table ready; live rows deferred).
-- ⬜ Office hours + feedback loop.
-- ⬜ Post-pilot report with Go/No-Go for GA (`Docs/pilot/go-no-go.md` template).
-
-Pre-pilot decisions (2026-10-30): single tenant; prod LLM = current `AI_*` / OpenRouter stack; no SSO required for pilot.
-
----
-
-## Post-GA candidates (prioritized) — all ⬜
+## Deferred candidates (prioritized) — all ⬜
 
 1. **Semantic search / related articles** via embeddings (pgvector).
 2. **OCR for scanned PDFs** (Tesseract on the ingestion service).
-3. **Multi-tenant SaaS mode** (pilot is single-tenant).
+3. **Multi-tenant SaaS mode** (current is single-tenant).
 4. **Realtime co-editing** (Y.js, Hocuspocus).
 5. **Browser extension**: "Draft article from this page" (ingest a URL).
 6. **Ticket-system import**: pull resolved tickets from Jira/ServiceNow as draft candidates.
