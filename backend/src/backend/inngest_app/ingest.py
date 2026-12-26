@@ -32,6 +32,7 @@ from typing import Any
 
 import inngest
 
+from backend.extractors import get_extractor
 from backend.ingestion.progress import publish_stage
 from backend.inngest_app.client import inngest_client
 from backend.parse.docx import DocxError, parse_docx
@@ -39,7 +40,6 @@ from backend.parse.models import ParsedDraft
 from backend.parse.pdf import PdfError, parse_pdf
 from backend.parse.unstructured_fallback import UnstructuredError, parse_unstructured
 from backend.parse.validate import validate_draft
-from backend.extractors import get_extractor
 from backend.storage import StorageError, download_object, key_owned
 from backend.telemetry import get_logger
 
@@ -87,7 +87,7 @@ async def ingest_process(ctx: inngest.Context) -> dict[str, Any]:
             "ingest/document.requested missing jobId/userId/sourceFileKey/sourceFileName/sourceKind."
         )
 
-    authorized = await ctx.step.run(
+    await ctx.step.run(
         "authorize",
         _wrap(_step_authorize),
         {
