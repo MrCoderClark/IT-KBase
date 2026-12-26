@@ -1,7 +1,7 @@
 import { can } from "@/lib/auth/policy";
 import { getSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
-import { enqueueIngestJob } from "@/lib/ingestion/queue";
+import { sendIngestProcessEvent } from "@/lib/inngest/ingest-trigger";
 import { keyOwnedBy, safeFileName, sourceKindOf, withinUploadLimit } from "@/lib/ingestion/object-key";
 import { withIngestSpan } from "@/lib/otel/ingest";
 import { forbidBadOrigin } from "@/lib/security/request-origin";
@@ -46,15 +46,38 @@ export async function POST(request: Request): Promise<Response> {
     },
   });
 
-  // When REDIS_URL is set, the ingest worker runs the job. Otherwise the
-  // stream route still runs in-process (dev fallback).
-  await withIngestSpan(
-    "ingest.enqueue",
-    { "tb.job_id": job.id, "tb.source_kind": sourceKind },
-    async () => {
-      await enqueueIngestJob(job.id, session.userId);
-    },
-  );
+  // Phase 2 (spec 23): the Python Inngest function `ingest.process` owns
+  // parse → segment → extract → validate; its final step fires
+  // `ingest/document.completed`, which the TS `ingestFinalize` function
+  // consumes to write the article and publish the terminal SSE event.
+  // Failure to dispatch flips the row to `failed` so the UI can retry.
+  try {
+    await withIngestSpan(
+      "ingest.enqueue",
+      { "tb.job_id": job.id, "tb.source_kind": sourceKind },
+      async () => {
+        await sendIngestProcessEvent({
+          jobId: job.id,
+          userId: session.userId,
+          sourceFileKey: key,
+          sourceFileName: filename,
+          sourceKind,
+          sizeBytes,
+        });
+      },
+    );
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "The ingest pipeline is unreachable.";
+    await prisma.ingestionJob.update({
+      where: { id: job.id },
+      data: {
+        status: "failed",
+        errorMessage: `Could not dispatch the ingest pipeline: ${message}`.slice(0, 500),
+        finishedAt: new Date(),
+      },
+    });
+    return Response.json({ jobId: job.id, status: "failed", error: message }, { status: 502 });
+  }
 
   return Response.json({ jobId: job.id });
 }

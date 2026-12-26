@@ -22,7 +22,7 @@ import {
   slugifyTitle,
   type VersionBump,
 } from "@/lib/editor/draft";
-import { scheduleReindex } from "@/lib/assistant/index-queue";
+import { scheduleReindex } from "@/lib/assistant/schedule";
 import { stepImagePieces } from "@/lib/editor/step-images";
 import { notifyIntegrationsArticlePublished } from "@/lib/integrations/notify";
 import { notifyReviewRequested } from "@/lib/notifications/create";
@@ -33,7 +33,7 @@ const STATUSES: ArticleStatus[] = ["draft", "in_review", "published", "archived"
 const WIP_VERSION = "wip";
 
 export type SaveResult =
-  | { ok: true; slug: string }
+  | { ok: true; slug: string; articleId: string }
   | { ok: false; error: string };
 
 export type AutosaveResult =
@@ -309,7 +309,7 @@ export async function saveArticleForSession(
   // (spec 20 §5.2). Best-effort: never blocks or fails the save.
   await scheduleReindex(articleId, session.userId);
 
-  return { ok: true, slug };
+  return { ok: true, slug, articleId };
 }
 
 /**

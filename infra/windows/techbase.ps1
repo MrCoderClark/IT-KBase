@@ -9,9 +9,9 @@
     Services managed (order: dependency-correct startup/shutdown):
       - TechBase-Backend
       - TechBase-Web
-      - TechBase-IngestWorker
-      - TechBase-AssistantWorker
     Dependencies (health only - not restarted): postgresql-x64-19, Memurai.
+    (The ingest + assistant-index + video pipelines run on Inngest — ADR
+    0005, spec 23 — not as dedicated Windows services.)
 
 .EXAMPLE
     techbase                       # interactive menu
@@ -19,7 +19,7 @@
     techbase start                 # all TechBase-* services
     techbase start web             # one service: TechBase-Web
     techbase stop  backend         # one service: TechBase-Backend
-    techbase restart ingest        # one service: TechBase-IngestWorker
+    techbase restart web           # one service: TechBase-Web
     techbase logs web
     techbase logs backend
     techbase open
@@ -38,9 +38,7 @@ param(
 
 $script:TechBaseServices = @(
     'TechBase-Backend',
-    'TechBase-Web',
-    'TechBase-IngestWorker',
-    'TechBase-AssistantWorker'
+    'TechBase-Web'
 )
 $script:DependencyServices = @('postgresql-x64-19','Memurai')
 $script:LogDir     = 'C:\TechBase\logs'
@@ -52,22 +50,14 @@ $script:PgAdminExe = 'C:\Program Files\pgAdmin 4\runtime\pgAdmin4.exe'
 
 # Logical name -> log stem on disk (per launcher .bat)
 $script:LogStems = @{
-    'web'              = 'web'
-    'backend'          = 'backend'
-    'ingest'           = 'ingest-worker'
-    'assistant'        = 'assistant-worker'
-    'ingest-worker'    = 'ingest-worker'
-    'assistant-worker' = 'assistant-worker'
+    'web'     = 'web'
+    'backend' = 'backend'
 }
 
 # Short target -> full service name (used by start/stop/restart).
 $script:ServiceAliases = @{
-    'web'              = 'TechBase-Web'
-    'backend'          = 'TechBase-Backend'
-    'ingest'           = 'TechBase-IngestWorker'
-    'ingest-worker'    = 'TechBase-IngestWorker'
-    'assistant'        = 'TechBase-AssistantWorker'
-    'assistant-worker' = 'TechBase-AssistantWorker'
+    'web'     = 'TechBase-Web'
+    'backend' = 'TechBase-Backend'
 }
 
 # -- helpers --------------------------------------------------------------
@@ -92,10 +82,9 @@ function Assert-Admin {
 function Resolve-ServiceTarget {
     <#
     Resolve a user-supplied target to a single TechBase service name.
-    Accepts short aliases (web, backend, ingest, assistant, and the -worker
-    variants) or a full service name (case-insensitive match against
-    $script:TechBaseServices). Returns $null on an unknown target and prints
-    the available options.
+    Accepts short aliases (web, backend) or a full service name
+    (case-insensitive match against $script:TechBaseServices). Returns
+    $null on an unknown target and prints the available options.
     #>
     param([string]$Name)
 
@@ -325,14 +314,12 @@ function Show-Menu {
         Write-Host '  LOGS' -ForegroundColor White
         Write-Host '   8. Tail Web log'
         Write-Host '   9. Tail Backend log'
-        Write-Host '  10. Tail IngestWorker log'
-        Write-Host '  11. Tail AssistantWorker log'
         Write-Host ''
         Write-Host '  UTILITIES' -ForegroundColor White
-        Write-Host '  12. Open web app in browser'
-        Write-Host '  13. Launch pgAdmin'
-        Write-Host '  14. Backup database now'
-        Write-Host '  15. Show disk usage'
+        Write-Host '  10. Open web app in browser'
+        Write-Host '  11. Launch pgAdmin'
+        Write-Host '  12. Backup database now'
+        Write-Host '  13. Show disk usage'
         Write-Host ''
         Write-Host '   0. Quit'
         Write-Host ''
@@ -348,12 +335,10 @@ function Show-Menu {
             '7' { $s = Pick-Service; if ($s) { Invoke-ServiceAction -Action Restart -Names @($s) } }
             '8'  { Show-LogTail 'web' }
             '9'  { Show-LogTail 'backend' }
-            '10' { Show-LogTail 'ingest-worker' }
-            '11' { Show-LogTail 'assistant-worker' }
-            '12' { Open-WebApp }
-            '13' { Open-PgAdmin }
-            '14' { Invoke-Backup }
-            '15' { Show-DiskUsage }
+            '10' { Open-WebApp }
+            '11' { Open-PgAdmin }
+            '12' { Invoke-Backup }
+            '13' { Show-DiskUsage }
             '0'  { return }
             default { Write-Host 'Unknown choice.' -ForegroundColor Yellow }
         }
@@ -377,18 +362,17 @@ techbase - TechBase Control Panel
   techbase help                       This text
 
 Targets (start / stop / restart / logs):
-  web, backend, ingest, assistant
-  (also -worker variants for ingest / assistant, and full service
-  names like TechBase-Web)
+  web, backend
+  (also full service names like TechBase-Web)
 
 Examples:
-  techbase stop ingest                # just TechBase-IngestWorker
+  techbase stop backend               # just TechBase-Backend
   techbase restart web                # just TechBase-Web
   techbase start                      # all TechBase-* services
 
 Service names on disk:
-  TechBase-Backend, TechBase-Web, TechBase-IngestWorker,
-  TechBase-AssistantWorker
+  TechBase-Backend, TechBase-Web
+  (Ingest + assistant-index + video pipelines run on Inngest; see spec 23.)
   Dependencies (not managed, just shown): postgresql-x64-19, Memurai
 '@ | Write-Host
 }

@@ -31,7 +31,7 @@ docker compose -f infra/otel/docker-compose.yml down
 
 ## Point the apps at Tempo
 
-Add to `backend/.env` and `frontend/.env` (and restart FastAPI + `pnpm worker:ingest`):
+Add to `backend/.env` and `frontend/.env` (and restart FastAPI + `TechBase-Web`; the Inngest functions pick up the new env on their next run):
 
 ```powershell
 $env:OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4318"
@@ -48,7 +48,7 @@ Without the variable, spans stay local (no export) — same as before.
 ## Smoke
 
 1. Start Tempo/Grafana (compose above).
-2. Restart ingestion (`uv run` FastAPI) and `pnpm worker:ingest` with the env set.
+2. Restart `TechBase-Backend` (FastAPI) and `TechBase-Web` with the env set; the Inngest `ingest.process` function picks it up on its next run.
 3. Import a Word/PDF once.
 4. Open Grafana → **TechBase — Ingest traces** (or Explore → Tempo → TraceQL).
 5. Confirm linked spans: `ingest.enqueue` / `ingest.run` (web) and `ingest.job` / `ingest.parsing` … (Python), same `trace_id`.

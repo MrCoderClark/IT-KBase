@@ -1,6 +1,30 @@
 import type { Redis } from "ioredis";
 import { getRedis } from "@/lib/redis";
-import type { JobStreamEvent } from "@/lib/ingestion/run-job";
+import type { IngestTrace } from "@/lib/ingestion/trace";
+
+export type JobProgress = {
+  jobId: string;
+  stage: string;
+  status: string;
+  detail: string;
+  progress: number;
+  durationMs?: number | null;
+};
+
+export type JobStreamEvent =
+  | { type: "progress"; data: JobProgress }
+  | {
+      type: "done";
+      data: {
+        jobId: string;
+        articleId: string;
+        slug: string;
+        trace: IngestTrace;
+        outcome?: "succeeded" | "succeeded_with_warnings";
+        warnings?: string[];
+      };
+    }
+  | { type: "failed"; data: { jobId: string; code: string; message: string } };
 
 export function jobEventsKey(jobId: string): string {
   return `jobs:${jobId}:events`;
@@ -53,7 +77,7 @@ export async function* readJobEvents(
             jobId,
             code: "worker",
             message:
-              "No ingest worker picked up this job. From frontend/, run: pnpm worker:ingest",
+              "The Inngest ingest function did not post progress. Is the Inngest dev server running at :8288?",
           },
         };
         return;
