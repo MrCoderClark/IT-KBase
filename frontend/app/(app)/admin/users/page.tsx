@@ -14,7 +14,7 @@ export default function UsersPage({
   return (
     <Suspense
       fallback={
-        <ArticleListShell title="User Management" description="Loading accounts…" showCreate={false}>
+        <ArticleListShell title="User Management" description="Loading accounts…">
           <div />
         </ArticleListShell>
       }
@@ -59,7 +59,6 @@ async function UsersScreen({
       <ArticleListShell
         title="User Management"
         description="Only an admin can open this page."
-        showCreate={false}
       >
         <p className="text-[13px] text-fg-muted">You do not have permission to manage accounts.</p>
       </ArticleListShell>

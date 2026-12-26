@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useState, useTransition } from "react";
-import { ListVideo, Pencil, Plus, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useState, useTransition } from "react";
+import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,90 +11,72 @@ import {
 } from "@/components/ui/dialog";
 import { saveVideoChapters, type Chapter } from "@/lib/videos/chapters";
 
-/**
- * Click-to-seek chapters panel. Finds the player via the `data-tb-video`
- * attribute the VideoPlayer renders — same pattern as VideoTranscript.
- * Authors / admins get an "Edit chapters" dialog for manual tweaks.
- */
-export function VideoChapters({
+/** Clickable chapter segments under the player, filled up to the current time. */
+export function VideoChapterBar({
   videoId,
   chapters,
-  canEdit,
+  durationSeconds,
 }: {
   videoId: string;
   chapters: Chapter[];
-  canEdit: boolean;
+  durationSeconds: number;
 }) {
-  const [editing, setEditing] = useState(false);
-
-  const seek = useCallback(
-    (seconds: number) => {
-      if (typeof document === "undefined") return;
-      const video = document.querySelector<HTMLVideoElement>(
-        `video[data-tb-video="${videoId}"]`,
-      );
-      if (!video) return;
-      video.currentTime = seconds;
-      if (video.paused) void video.play().catch(() => {});
-    },
+  const [time, setTime] = useState(0);
+  const findVideo = useCallback(
+    () => document.querySelector<HTMLVideoElement>(`video[data-tb-video="${videoId}"]`),
     [videoId],
   );
 
+  useEffect(() => {
+    const video = findVideo();
+    if (!video) return;
+    const onTime = () => setTime(video.currentTime);
+    video.addEventListener("timeupdate", onTime);
+    return () => video.removeEventListener("timeupdate", onTime);
+  }, [findVideo]);
+
+  const segments = chapters
+    .filter((chapter) => chapter.t < durationSeconds)
+    .sort((a, b) => a.t - b.t)
+    .map((chapter, index, all) => {
+      const end = all[index + 1]?.t ?? durationSeconds;
+      return { ...chapter, end, length: Math.max(1, end - chapter.t) };
+    });
+  const current = segments.findLast((segment) => segment.t <= time) ?? segments[0];
+
   return (
-    <section className="rounded-xl border border-border bg-surface p-5">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-fg-muted">
-          <ListVideo size={14} aria-hidden /> Chapters
-          <span className="font-mono text-[11px] font-normal tabular-nums text-fg-subtle">
-            {chapters.length}
-          </span>
-        </h2>
-        {canEdit ? (
+    <div className="bg-[#0B1220] px-4 pt-2 pb-3">
+      <div className="flex gap-1">
+        {segments.map((segment) => (
           <button
+            key={segment.t}
             type="button"
-            onClick={() => setEditing(true)}
-            className="inline-flex items-center gap-1 text-[12px] font-medium text-fg-muted hover:text-accent"
+            aria-label={`Go to ${segment.title}, ${formatTimestamp(segment.t)}`}
+            title={segment.title}
+            aria-current={segment === current || undefined}
+            onClick={() => {
+              const video = findVideo();
+              if (video) video.currentTime = segment.t;
+            }}
+            className="group flex h-6 min-w-2 items-center"
+            style={{ flexGrow: segment.length, flexBasis: 0 }}
           >
-            <Pencil size={12} aria-hidden /> Edit
+            <span className="block h-1.5 w-full overflow-hidden rounded-full bg-white/20 group-hover:bg-white/35">
+              <span
+                className="block h-full bg-[#86ABFF]"
+                style={{ width: `${Math.min(100, Math.max(0, ((time - segment.t) / segment.length) * 100))}%` }}
+              />
+            </span>
           </button>
-        ) : null}
+        ))}
       </div>
-
-      {chapters.length === 0 ? (
-        <p className="mt-3 text-[13px] text-fg-muted">
-          No chapters yet.{canEdit ? " Add one with Edit." : ""}
-        </p>
-      ) : (
-        <ol className="mt-3 divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60">
-          {chapters.map((c, i) => (
-            <li key={i}>
-              <button
-                type="button"
-                onClick={() => seek(c.t)}
-                className="flex w-full gap-3 px-3 py-2 text-left transition-colors hover:bg-canvas"
-              >
-                <span className="shrink-0 font-mono text-[11px] text-fg-subtle tabular-nums">
-                  {formatTimestamp(c.t)}
-                </span>
-                <span className="text-[13px] text-fg">{c.title}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
-      )}
-
-      {editing ? (
-        <ChaptersEditor
-          videoId={videoId}
-          initial={chapters}
-          onClose={() => setEditing(false)}
-        />
-      ) : null}
-    </section>
+      <p className="mt-1 truncate text-[13px] leading-5 text-white/80">{current?.title}</p>
+    </div>
   );
 }
 
-function ChaptersEditor({
+/** Manual chapter edits for the author or an admin. */
+export function ChaptersEditor({
   videoId,
   initial,
   onClose,

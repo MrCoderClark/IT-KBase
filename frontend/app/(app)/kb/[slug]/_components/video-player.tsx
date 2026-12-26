@@ -24,9 +24,12 @@ const MUTED_STORAGE_KEY = "techbase.video.muted";
 export function VideoPlayer({
   videoId,
   hasCaptions = false,
+  resumeAt = 0,
 }: {
   videoId: string;
   hasCaptions?: boolean;
+  /** Seconds to start from, when this person left partway through. */
+  resumeAt?: number;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -91,6 +94,45 @@ export function VideoPlayer({
     };
   }, [masterUrl]);
 
+  // Save the position while playing, on pause, and when the page closes.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    let saved = -1;
+    const save = () => {
+      const position = Math.floor(video.ended ? video.duration : video.currentTime);
+      if (!Number.isFinite(position) || position === saved || position < 1) return;
+      saved = position;
+      void fetch(`/api/videos/${videoId}/watch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ position }),
+        keepalive: true,
+      }).catch(() => {});
+    };
+    const onTime = () => {
+      if (!video.paused && Math.abs(video.currentTime - saved) >= 10) save();
+    };
+    const onLoaded = () => {
+      if (resumeAt > 0) video.currentTime = resumeAt;
+    };
+    video.addEventListener("loadedmetadata", onLoaded, { once: true });
+    video.addEventListener("timeupdate", onTime);
+    video.addEventListener("pause", save);
+    video.addEventListener("ended", save);
+    window.addEventListener("pagehide", save);
+    return () => {
+      if (!video.paused) save();
+      video.removeEventListener("loadedmetadata", onLoaded);
+      video.removeEventListener("timeupdate", onTime);
+      video.removeEventListener("pause", save);
+      video.removeEventListener("ended", save);
+      window.removeEventListener("pagehide", save);
+    };
+    // resumeAt only matters on first load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [videoId]);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const video = videoRef.current;
@@ -98,6 +140,10 @@ export function VideoPlayer({
       const target = event.target as HTMLElement | null;
       if (target && target.tagName && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
       if (target?.isContentEditable) return;
+
+      // Space must still press a focused button, link, or tab.
+      if (event.key === " " && target?.closest("button, a, summary, [role=menuitem]")) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
 
       switch (event.key) {
         case " ":
@@ -149,7 +195,7 @@ export function VideoPlayer({
   }, []);
 
   return (
-    <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-border bg-black">
+    <div className="relative aspect-video w-full overflow-hidden bg-black">
       <video
         ref={videoRef}
         controls

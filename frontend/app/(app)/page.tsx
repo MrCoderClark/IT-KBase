@@ -8,7 +8,7 @@ import { can } from "@/lib/auth/policy";
 import { getSession, requestTime } from "@/lib/auth/session";
 import { formatDuration, type Featured, type TopicCount } from "@/lib/kb/home";
 import { topicFor } from "@/lib/kb/topic";
-import { getHomeData, type HomeVideo } from "@/lib/queries/home";
+import { getHomeData, type VideoCard } from "@/lib/queries/home";
 import type { Article } from "@/lib/types/article";
 
 /**
@@ -98,7 +98,7 @@ function FeaturedCover({ featured: { kind, article } }: { featured: Featured }) 
   const copy = FEATURED_COPY[kind];
   return (
     <TopicCover
-      topic={topicFor(article.category, article.title)}
+      topic={topicFor(article.category, article.title, article.kind === "video" ? "video" : "general")}
       className="flex min-h-[320px] flex-col justify-end p-6 md:p-8"
     >
       <div className="md:max-w-[50%]">
@@ -235,7 +235,7 @@ function RecentRow({ article, now }: { article: Article; now: Date }) {
     <li className="border-b border-border">
       <Link href={`/kb/${article.slug}`} className="group flex items-center gap-4 py-3">
         <span className="h-13 w-18 shrink-0 overflow-hidden rounded-sm">
-          <TopicArt topic={topicFor(article.category, article.title)} />
+          <TopicArt topic={topicFor(article.category, article.title, article.kind === "video" ? "video" : "general")} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[14px] leading-5 font-semibold text-fg group-hover:text-accent">
@@ -252,7 +252,7 @@ function RecentRow({ article, now }: { article: Article; now: Date }) {
   );
 }
 
-function VideoTile({ video }: { video: HomeVideo }) {
+function VideoTile({ video }: { video: VideoCard }) {
   const percent = video.watchedPercent;
   return (
     <li>

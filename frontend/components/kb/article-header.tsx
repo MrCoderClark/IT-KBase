@@ -91,6 +91,7 @@ export function ArticleHeader({
               articleId={article.id}
               title={article.title}
               canCreateChild={canCreateChild}
+              canPrint
               canDelete={canDelete}
             />
           </div>

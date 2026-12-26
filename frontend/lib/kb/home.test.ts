@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Article, ArticleStatus } from "../types/article";
-import { formatDuration, pickFeatured, topicCounts } from "./home";
+import { formatDuration, pickFeatured, topicCounts, watchedPercent } from "./home";
 
 function article(id: string, status: ArticleStatus, authorId = "me", category?: string): Article {
   return {
@@ -30,6 +30,13 @@ describe("home", () => {
     const categories = ["Linux", "Security", "Windows"].map((name) => ({ name, slug: name }));
     const topics = topicCounts(categories, [article("a", "published", "me", "Windows"), article("b", "draft")]);
     assert.deepEqual(topics.map((topic) => [topic.name, topic.count]), [["Windows", 1], ["Linux", 0], ["Security", 0]]);
+  });
+
+  it("only shows 100% for a finished video", () => {
+    assert.equal(watchedPercent({ positionSeconds: 45, completed: false }, 90), 50);
+    assert.equal(watchedPercent({ positionSeconds: 90, completed: false }, 90), 99);
+    assert.equal(watchedPercent({ positionSeconds: 3, completed: true }, 90), 100);
+    assert.equal(watchedPercent({ positionSeconds: 3, completed: false }, null), 0);
   });
 
   it("formats video lengths", () => {

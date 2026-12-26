@@ -1,512 +1,488 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useOptimistic, useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { ChevronDown, Play, Search } from "lucide-react";
+import { ArticleMoreMenu } from "@/components/kb/article-more-menu";
+import DensityToggle, { type Density } from "@/components/kb/density-toggle";
+import { SearchSnippet } from "@/components/kb/search-snippet";
+import { TopicArt } from "@/components/kb/topic-art";
 import {
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
-  Eye,
-  FileText,
-  Pencil,
-  Search,
-} from "lucide-react";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { can, canEditArticle, listableStatuses, type Role } from "@/lib/auth/policy";
 import {
   type ArticleFacetFilters,
+  type UpdatedWithin,
   articleFacetsQuery,
   articleFacetsToSearchParams,
   EMPTY_ARTICLE_FACETS,
+  hasArticleFacets,
 } from "@/lib/kb/article-filters";
-import type { Article, ArticleCategory } from "@/lib/types/article";
-import { CategoryChip } from "@/components/kb/category-chip";
-import { DeleteArticleButton } from "@/components/kb/delete-article-button";
-import { SearchSnippet } from "@/components/kb/search-snippet";
+import {
+  ARTICLE_SORTS,
+  type ArticleSort,
+  UNCATEGORIZED,
+  countByStatus,
+  filterByTopicAndDate,
+  matchesText,
+  sortArticles,
+  topicTiles,
+} from "@/lib/kb/article-list";
+import { formatDuration } from "@/lib/kb/home";
+import { topicFor } from "@/lib/kb/topic";
 import type { SearchHit } from "@/lib/queries/search";
-import { StatusChip } from "@/components/kb/status-chip";
-import { TagChip } from "@/components/kb/tag-chip";
-import ArticleFilters from "@/components/kb/article-filters";
-import DensityToggle, { type Density } from "@/components/kb/density-toggle";
+import type { Article, ArticleStatus } from "@/lib/types/article";
+import { cn } from "@/lib/utils";
 
-// ---------------------------------------------------------------------------
-// Sorting
-// ---------------------------------------------------------------------------
+const PERIODS: { value: UpdatedWithin | "any"; label: string }[] = [
+  { value: "any", label: "Any time" },
+  { value: "7d", label: "Last 7 days" },
+  { value: "30d", label: "Last 30 days" },
+  { value: "90d", label: "Last 90 days" },
+];
 
-type SortKey = "title" | "author" | "status" | "updatedAt" | "views";
-type SortDir = "asc" | "desc";
+const STATUS: Record<ArticleStatus, { tab: string; label: string; text: string; dot: string }> = {
+  published: { tab: "Published", label: "Published", text: "text-success-fg", dot: "border-success bg-success" },
+  in_review: { tab: "In review", label: "In review", text: "text-warning-fg", dot: "border-warning bg-warning" },
+  draft: { tab: "Drafts", label: "Draft", text: "text-fg-muted", dot: "border-fg-subtle" },
+  archived: { tab: "Archived", label: "Archived", text: "text-fg-muted", dot: "border-fg-subtle bg-fg-subtle" },
+};
 
-function comparator(key: SortKey, dir: SortDir) {
-  const m = dir === "asc" ? 1 : -1;
-  return (a: Article, b: Article): number => {
-    switch (key) {
-      case "title":
-        return m * a.title.localeCompare(b.title);
-      case "author":
-        return m * a.author.name.localeCompare(b.author.name);
-      case "status":
-        return m * a.status.localeCompare(b.status);
-      case "updatedAt":
-        return (
-          m *
-          (new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime())
-        );
-      case "views":
-        return m * (a.views - b.views);
-      default:
-        return 0;
-    }
+const DENSITY_KEY = "tb-list-density";
+const DENSITY_EVENT = "tb-list-density";
+
+function subscribeDensity(onChange: () => void) {
+  window.addEventListener(DENSITY_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(DENSITY_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
   };
 }
 
-// ---------------------------------------------------------------------------
-// Filtering
-// ---------------------------------------------------------------------------
-
-function applyClientFacets(
-  articles: Article[],
-  facets: ArticleFacetFilters,
-): Article[] {
-  let result = articles;
-  if (facets.category) {
-    result = result.filter((a) => a.category?.slug === facets.category);
+function readDensity(): Density {
+  try {
+    return localStorage.getItem(DENSITY_KEY) === "compact" ? "compact" : "comfortable";
+  } catch {
+    return "comfortable";
   }
-  if (facets.status) result = result.filter((a) => a.status === facets.status);
-  if (facets.updated) {
-    const days = facets.updated === "7d" ? 7 : facets.updated === "30d" ? 30 : 90;
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - days);
-    result = result.filter((a) => new Date(a.updatedAt) >= cutoff);
+}
+
+function saveDensity(density: Density) {
+  try {
+    localStorage.setItem(DENSITY_KEY, density);
+  } catch {
+    return;
   }
-  return result;
+  window.dispatchEvent(new Event(DENSITY_EVENT));
 }
-
-function applyClientSearch(articles: Article[], search: string): Article[] {
-  const q = search.trim().toLowerCase();
-  if (!q) return articles;
-  return articles.filter(
-    (a) =>
-      a.title.toLowerCase().includes(q) ||
-      a.summary?.toLowerCase().includes(q) ||
-      a.category?.name.toLowerCase().includes(q) ||
-      a.tags.some((t) => t.name.toLowerCase().includes(q)),
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Column header
-// ---------------------------------------------------------------------------
-
-function SortHeader({
-  label,
-  sortKey,
-  currentKey,
-  currentDir,
-  onSort,
-  align = "left",
-}: {
-  label: string;
-  sortKey: SortKey;
-  currentKey: SortKey;
-  currentDir: SortDir;
-  onSort: (key: SortKey) => void;
-  align?: "left" | "right";
-}) {
-  const active = currentKey === sortKey;
-  const Icon = active
-    ? currentDir === "asc"
-      ? ArrowUp
-      : ArrowDown
-    : ArrowUpDown;
-
-  return (
-    <button
-      type="button"
-      onClick={() => onSort(sortKey)}
-      className={`group inline-flex items-center gap-1 ${
-        align === "right" ? "justify-end" : ""
-      }`}
-    >
-      <span>{label}</span>
-      <Icon
-        size={11}
-        className={
-          active
-            ? "text-accent"
-            : "text-transparent group-hover:text-fg-subtle transition-colors"
-        }
-        aria-hidden
-      />
-    </button>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Format helpers
-// ---------------------------------------------------------------------------
-
-function shortDate(iso: string): string {
-  const d = new Date(iso);
-  return d.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-function formatViews(n: number): string {
-  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
-  return String(n);
-}
-
-// ---------------------------------------------------------------------------
-// Table
-// ---------------------------------------------------------------------------
 
 interface ArticleTableProps {
   articles: Article[];
   emptyTitle?: string;
   emptyHint?: string;
   actor?: { role: Role; userId: string } | null;
-  /** Full category list for the filter (preferred over deriving from rows). */
-  categories?: ArticleCategory[];
-  /** Initial / server-driven facets (URL on `/kb`). */
+  /** Initial facets (URL on `/kb`). */
   facets?: ArticleFacetFilters;
   /** Rewrite the current path query when a facet changes. */
   syncFacetsToUrl?: boolean;
 }
 
-function deriveCategories(articles: Article[]): ArticleCategory[] {
-  const map = new Map<string, ArticleCategory>();
-  for (const a of articles) {
-    if (a.category && !map.has(a.category.slug)) {
-      map.set(a.category.slug, a.category);
-    }
-  }
-  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
-}
-
+/** Article list: topic tiles, status tabs, search, and one row per article. */
 export default function ArticleTable({
   articles,
-  emptyTitle = "No articles match your filters",
-  emptyHint = "Try broadening your search or removing a filter.",
+  emptyTitle = "No articles yet",
+  emptyHint = "Create an article and it will show up here.",
   actor = null,
-  categories: categoriesProp,
-  facets: facetsProp,
+  facets: facetsProp = EMPTY_ARTICLE_FACETS,
   syncFacetsToUrl = false,
 }: ArticleTableProps) {
   const router = useRouter();
   const pathname = usePathname();
   const [, startTransition] = useTransition();
-  const [sortKey, setSortKey] = useState<SortKey>("updatedAt");
-  const [sortDir, setSortDir] = useState<SortDir>("desc");
-  const [density, setDensity] = useState<Density>("comfortable");
+  const [now] = useState(() => new Date());
+  const [sort, setSort] = useState<ArticleSort>("newest");
+  const density = useSyncExternalStore(subscribeDensity, readDensity, () => "comfortable" as const);
   const [search, setSearch] = useState("");
-  const [hits, setHits] = useState<SearchHit[] | null>(null);
-  const [localFacets, setLocalFacets] = useState<ArticleFacetFilters>(
-    facetsProp ?? EMPTY_ARTICLE_FACETS,
-  );
-
-  const facets = syncFacetsToUrl ? (facetsProp ?? EMPTY_ARTICLE_FACETS) : localFacets;
+  const [result, setResult] = useState<{ query: string; hits: SearchHit[] } | null>(null);
+  const [localFacets, setLocalFacets] = useState(facetsProp);
+  const [urlFacets, setUrlFacets] = useOptimistic(facetsProp);
+  const facets = syncFacetsToUrl ? urlFacets : localFacets;
 
   function setFacets(next: ArticleFacetFilters) {
-    if (syncFacetsToUrl) {
-      const params = articleFacetsToSearchParams(next);
-      const query = params.toString();
-      startTransition(() => {
-        router.replace(query ? `${pathname}?${query}` : pathname);
-      });
+    if (!syncFacetsToUrl) {
+      setLocalFacets(next);
       return;
     }
-    setLocalFacets(next);
+    const query = articleFacetsToSearchParams(next).toString();
+    startTransition(() => {
+      setUrlFacets(next);
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    });
   }
 
+  const trimmed = search.trim();
+  // Status is filtered here, so its tabs keep their counts while searching.
+  const searchFacets = articleFacetsQuery({
+    ...facets,
+    status: null,
+    category: facets.category === UNCATEGORIZED ? null : facets.category,
+  });
   useEffect(() => {
-    const trimmed = search.trim();
-    if (trimmed.length < 2) {
-      setHits(null);
-      return;
-    }
+    if (trimmed.length < 2) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      const facetQs = articleFacetsQuery(facets);
-      void fetch(`/api/search?q=${encodeURIComponent(trimmed)}&limit=20${facetQs}`, {
-        signal: controller.signal,
-      })
+      fetch(`/api/search?q=${encodeURIComponent(trimmed)}&limit=20${searchFacets}`, { signal: controller.signal })
         .then((response) => (response.ok ? response.json() : { hits: [] }))
+        .catch(() => ({ hits: [] }))
         .then((body: { hits?: SearchHit[] }) => {
-          if (!controller.signal.aborted) setHits(body.hits ?? []);
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setHits([]);
+          if (!controller.signal.aborted) setResult({ query: trimmed, hits: body.hits ?? [] });
         });
     }, 200);
     return () => {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [search, facets]);
+  }, [trimmed, searchFacets]);
+  const hits = result?.query === trimmed ? result.hits : null;
 
-  const handleSort = (key: SortKey) => {
-    if (key === sortKey) {
-      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
-    } else {
-      setSortKey(key);
-      setSortDir("asc");
-    }
-  };
+  const tiles = useMemo(() => topicTiles(articles), [articles]);
+  const matched = useMemo(() => {
+    const base = filterByTopicAndDate(articles, facets, now);
+    // Full-text hits first in rank order, then plain title, tag, and summary matches.
+    const ranked = (hits ?? []).flatMap((hit) => base.find((article) => article.slug === hit.slug) ?? []);
+    const seen = new Set(ranked);
+    return [...ranked, ...base.filter((article) => !seen.has(article) && matchesText(article, trimmed))];
+  }, [articles, facets, hits, now, trimmed]);
 
-  const filtered = useMemo(() => {
-    // Server already applied facets when syncing to the URL.
-    const base = syncFacetsToUrl ? articles : applyClientFacets(articles, facets);
-    if (!hits) return applyClientSearch(base, search);
-    // FTS already applied facets; keep hit order and drop rows not in the list.
-    const bySlug = new Map(base.map((article) => [article.slug, article]));
-    const fromHits = hits.flatMap((hit) => {
-      const article = bySlug.get(hit.slug);
-      return article ? [article] : [];
-    });
-    // Hits may include articles outside the current page's loaded set (e.g.
-    // /kb with facets already matching). Prefer hit order; include any hit
-    // we can resolve from the loaded rows.
-    return fromHits;
-  }, [articles, hits, search, facets, syncFacetsToUrl]);
-
-  const ranked = Boolean(hits) && sortKey === "updatedAt" && sortDir === "desc";
-  const sorted = useMemo(
-    () => (ranked ? filtered : [...filtered].sort(comparator(sortKey, sortDir))),
-    [filtered, ranked, sortKey, sortDir],
+  const counts = countByStatus(matched);
+  const inTab = facets.status ? matched.filter((article) => article.status === facets.status) : matched;
+  const rows = hits?.length && sort === "newest" ? inTab : sortArticles(inTab, sort);
+  const snippets = new Map((hits ?? []).map((hit) => [hit.slug, hit.snippet]));
+  const statuses = listableStatuses(actor?.role ?? "reader").filter(
+    (status) => status !== "archived" || counts.archived > 0 || facets.status === "archived",
   );
-  const snippets = useMemo(() => new Map((hits ?? []).map((hit) => [hit.slug, hit.snippet])), [hits]);
+  // A list that only ever holds one status (My Drafts) needs no tabs.
+  const showTabs = Boolean(facets.status) || new Set(articles.map((article) => article.status)).size > 1;
+  const filtering = Boolean(trimmed) || hasArticleFacets(facets);
 
-  const isCompact = density === "compact";
-  const categoryOptions = categoriesProp?.length
-    ? [...categoriesProp].sort((a, b) => a.name.localeCompare(b.name))
-    : deriveCategories(articles);
+  if (articles.length === 0) {
+    return (
+      <div className="border-t border-border py-16 text-center">
+        <p className="text-[16px] leading-6 font-semibold text-fg">{emptyTitle}</p>
+        <p className="mt-1 text-[14px] text-fg-muted">{emptyHint}</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-3">
-      {/* Toolbar row: search + filters + density */}
-      <div className="flex flex-wrap items-center gap-3">
-        {/* Search */}
-        <div className="relative w-56">
-          <Search
-            size={14}
-            className="absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-subtle"
-            aria-hidden
+    <div>
+      {tiles.length > 1 ? (
+        <div role="group" aria-label="Topic" className="-mx-1 mb-6 flex gap-3 overflow-x-auto p-1">
+          <TopicButton
+            active={!facets.category}
+            name="All"
+            count={articles.length}
+            onClick={() => setFacets({ ...facets, category: null })}
           />
+          {tiles.map((tile) => (
+            <TopicButton
+              key={tile.slug}
+              active={facets.category === tile.slug}
+              name={tile.name}
+              count={tile.count}
+              art={<TopicArt topic={topicFor(tile.category)} />}
+              onClick={() => setFacets({ ...facets, category: facets.category === tile.slug ? null : tile.slug })}
+            />
+          ))}
+        </div>
+      ) : null}
+
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="relative w-full sm:w-72">
+          <Search size={16} className="absolute top-1/2 left-3 -translate-y-1/2 text-fg-subtle" aria-hidden />
           <input
-            type="text"
+            type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search articles…"
-            data-search-field=""
-            className="
-              w-full rounded-lg border border-border bg-surface
-              py-1.5 pl-8 pr-3 text-[13px] text-fg
-              placeholder:text-fg-subtle/50
-              outline-none shadow-none focus:border-border-strong focus:shadow-none
-              transition-colors
-            "
+            onChange={(event) => setSearch(event.target.value)}
+            aria-label="Filter this list"
+            placeholder="Filter this list"
+            className="h-9 w-full rounded-sm border border-border-strong bg-surface pr-3 pl-9 text-[14px] text-fg placeholder:text-fg-subtle"
           />
         </div>
-
-        {/* Filter dropdowns */}
-        <ArticleFilters
-          categories={categoryOptions}
-          selectedCategory={facets.category}
-          onCategoryChange={(category) => setFacets({ ...facets, category })}
-          selectedStatus={facets.status}
-          onStatusChange={(status) => setFacets({ ...facets, status })}
-          statuses={actor ? listableStatuses(actor.role) : ["published"]}
-          selectedPeriod={facets.updated}
-          onPeriodChange={(updated) =>
-            setFacets({
-              ...facets,
-              updated: updated as ArticleFacetFilters["updated"],
-            })
+        <Picker
+          label="Updated"
+          value={facets.updated ?? "any"}
+          options={PERIODS}
+          onChange={(value) =>
+            setFacets({ ...facets, updated: value === "any" ? null : (value as UpdatedWithin) })
           }
-          onClearAll={() => setFacets(EMPTY_ARTICLE_FACETS)}
         />
+        <Picker label="Sort" value={sort} options={ARTICLE_SORTS} onChange={(value) => setSort(value as ArticleSort)} />
+        <DensityToggle value={density} onChange={saveDensity} />
 
-        {/* Right: count + density */}
-        <div className="ml-auto flex items-center gap-2.5">
-          <span className="text-[12px] tabular-nums text-fg-subtle">
-            {sorted.length} article{sorted.length !== 1 ? "s" : ""}
-          </span>
-          <DensityToggle value={density} onChange={setDensity} />
-        </div>
-      </div>
-
-      {/* Table card */}
-      <div className="rounded-xl border border-border bg-surface shadow-[0_1px_2px_rgba(15,23,42,.06),0_4px_12px_rgba(15,23,42,.04)]">
-        <table className="w-full table-fixed text-left">
-          <colgroup>
-            <col className="w-[30%]" />
-            <col className="w-[12%]" />
-            <col className="w-[13%]" />
-            <col className="w-[10%]" />
-            <col className="w-[10%]" />
-            <col className="w-[7%]" />
-            <col className="w-[18%]" />
-          </colgroup>
-          <thead>
-            <tr className="border-b border-border">
-              {(
-                [
-                  { key: "title", label: "Title", align: "left" },
-                  { key: "author", label: "Author", align: "left" },
-                  { key: null, label: "Tags", align: "left" },
-                  { key: "status", label: "Status", align: "left" },
-                  { key: "updatedAt", label: "Updated", align: "left" },
-                  { key: "views", label: "Views", align: "right" },
-                  { key: null, label: "", align: "right" },
-                ] as { key: SortKey | null; label: string; align: "left" | "right" }[]
-              ).map((col, i) => (
-                <th
-                  key={i}
-                  className={`px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-subtle ${
-                    col.align === "right" ? "text-right" : ""
-                  }`}
-                >
-                  {col.key ? (
-                    <SortHeader
-                      label={col.label}
-                      sortKey={col.key}
-                      currentKey={sortKey}
-                      currentDir={sortDir}
-                      onSort={handleSort}
-                      align={col.align}
-                    />
-                  ) : (
-                    col.label
-                  )}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border/60">
-            {sorted.length === 0 && (
-              <tr>
-                <td colSpan={7} className="px-4 py-16 text-center">
-                  <FileText
-                    size={28}
-                    className="mx-auto mb-2 text-fg-subtle/30"
-                    aria-hidden
-                  />
-                  <p className="text-[13px] font-medium text-fg-muted">
-                    {articles.length === 0 ? emptyTitle : "No articles match your filters"}
-                  </p>
-                  <p className="mt-0.5 text-[12px] text-fg-subtle">
-                    {articles.length === 0
-                      ? emptyHint
-                      : "Try broadening your search or removing a filter."}
-                  </p>
-                </td>
-              </tr>
-            )}
-            {sorted.map((article) => (
-              <tr
-                key={article.id}
-                className="group transition-colors hover:bg-surface-muted/50"
-              >
-                {/* Title */}
-                <td className={`px-3 ${isCompact ? "py-1.5" : "py-2.5"}`}>
-                  <div className="flex min-w-0 items-center gap-2">
-                    {article.category && (
-                      <CategoryChip
-                        name={article.category.name}
-                        slug={article.category.slug}
-                        color={article.category.color}
-                        className="shrink-0 px-1.5 text-[11px]"
-                      />
-                    )}
-                    <div className="min-w-0">
-                      <Link
-                        href={`/kb/${article.slug}`}
-                        className="block truncate text-[13px] font-medium text-fg transition-colors group-hover:text-accent"
-                      >
-                        {article.title}
-                      </Link>
-                      {snippets.get(article.slug) ? <SearchSnippet snippet={snippets.get(article.slug) ?? ""} /> : null}
-                    </div>
-                  </div>
-                </td>
-
-                {/* Author */}
-                <td
-                  className={`px-3 text-[12px] text-fg-muted ${isCompact ? "py-1.5" : "py-2.5"}`}
-                >
-                  {article.author.name}
-                </td>
-
-                {/* Tags */}
-                <td className={`px-3 ${isCompact ? "py-1.5" : "py-2.5"}`}>
-                  <div className="flex items-center gap-1.5 overflow-hidden">
-                    {article.tags.slice(0, 2).map((tag) => (
-                      <TagChip
-                        key={tag.slug}
-                        name={tag.name}
-                        slug={tag.slug}
-                        className="px-1.5 text-[11px]"
-                      />
-                    ))}
-                    {article.tags.length > 2 && (
-                      <span className="shrink-0 text-[10px] text-fg-subtle">
-                        +{article.tags.length - 2}
-                      </span>
-                    )}
-                  </div>
-                </td>
-
-                {/* Status */}
-                <td className={`px-3 ${isCompact ? "py-1.5" : "py-2.5"}`}>
-                  <StatusChip status={article.status} className="px-1.5 text-[11px]" />
-                </td>
-
-                {/* Updated */}
-                <td
-                  className={`px-3 text-[12px] tabular-nums text-fg-subtle ${isCompact ? "py-1.5" : "py-2.5"}`}
-                >
-                  {shortDate(article.updatedAt)}
-                </td>
-
-                {/* Views */}
-                <td
-                  className={`px-3 text-right ${isCompact ? "py-1.5" : "py-2.5"}`}
-                >
-                  <span className="inline-flex items-center gap-1 text-[12px] tabular-nums text-fg-subtle">
-                    <Eye size={11} aria-hidden />
-                    {formatViews(article.views)}
-                  </span>
-                </td>
-
-                <td className={`px-3 text-right ${isCompact ? "py-1.5" : "py-2.5"}`}>
-                  <div className="flex flex-nowrap items-center justify-end gap-2">
-                  {actor &&
-                  article.author.id &&
-                  canEditArticle(actor.role, actor.userId, {
-                    authorId: article.author.id,
-                    status: article.status,
-                  }) ? (
-                    <Link
-                      href={`/kb/${article.slug}/edit`}
-                      className="inline-flex items-center gap-1 text-[12px] font-semibold text-accent hover:text-accent-hover"
-                    >
-                      <Pencil size={12} aria-hidden />
-                      Edit
-                    </Link>
-                  ) : null}
-                  {actor && can(actor.role, "article.delete") ? (
-                    <DeleteArticleButton articleId={article.id} title={article.title} compact />
-                  ) : null}
-                  </div>
-                </td>
-              </tr>
+        {showTabs ? (
+          <div role="group" aria-label="Status" className="flex flex-wrap gap-5 sm:ml-auto">
+            <StatusTab
+              active={!facets.status}
+              label="All"
+              count={matched.length}
+              onClick={() => setFacets({ ...facets, status: null })}
+            />
+            {statuses.map((status) => (
+              <StatusTab
+                key={status}
+                active={facets.status === status}
+                label={STATUS[status].tab}
+                count={counts[status]}
+                onClick={() => setFacets({ ...facets, status })}
+              />
             ))}
-          </tbody>
-        </table>
+          </div>
+        ) : null}
       </div>
+
+      <p className="sr-only" aria-live="polite">
+        {rows.length === 1 ? "1 article" : `${rows.length} articles`}
+      </p>
+
+      {rows.length === 0 ? (
+        <div className="border-t border-border py-16 text-center">
+          <p className="text-[16px] leading-6 font-semibold text-fg">No articles match these filters</p>
+          {filtering ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("");
+                setFacets(EMPTY_ARTICLE_FACETS);
+              }}
+              className="mt-1 min-h-6 text-[14px] font-medium text-accent hover:underline"
+            >
+              Clear filters
+            </button>
+          ) : null}
+        </div>
+      ) : (
+        <ul>
+          {rows.map((article) => (
+            <ArticleRow
+              key={article.id}
+              article={article}
+              actor={actor}
+              compact={density === "compact"}
+              snippet={snippets.get(article.slug)}
+            />
+          ))}
+        </ul>
+      )}
     </div>
   );
+}
+
+function ArticleRow({
+  article,
+  actor,
+  compact,
+  snippet,
+}: {
+  article: Article;
+  actor: ArticleTableProps["actor"];
+  compact: boolean;
+  snippet?: string;
+}) {
+  const video = article.kind === "video";
+  const status = STATUS[article.status];
+  const editHref =
+    actor &&
+    article.author.id &&
+    canEditArticle(actor.role, actor.userId, { authorId: article.author.id, status: article.status })
+      ? `/kb/${article.slug}/edit`
+      : undefined;
+  const canDelete = Boolean(actor && can(actor.role, "article.delete"));
+
+  return (
+    <li
+      className={cn(
+        "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 border-t border-border px-2 transition-colors hover:bg-surface lg:grid-cols-[minmax(0,1fr)_170px_100px_80px_36px]",
+        compact ? "py-1" : "py-3",
+      )}
+    >
+      <div className="flex min-w-0 items-center gap-4">
+        {compact ? null : (
+          <span className="relative h-16 w-24 shrink-0 overflow-hidden rounded-sm">
+            <TopicArt topic={topicFor(article.category, article.title, video ? "video" : "general")} />
+            {video ? (
+              <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-xs bg-[#0B1220] px-1.5 py-0.5 text-[12px] leading-4 font-medium text-white tabular-nums">
+                <Play size={10} aria-hidden />
+                {article.durationSeconds ? formatDuration(article.durationSeconds) : "Video"}
+              </span>
+            ) : null}
+          </span>
+        )}
+        <div className="min-w-0">
+          <Link
+            href={`/kb/${article.slug}`}
+            className={cn(
+              "block truncate font-semibold text-fg hover:text-accent",
+              compact ? "text-[14px] leading-6" : "text-[16px] leading-6",
+            )}
+          >
+            {article.title}
+          </Link>
+          {snippet ? (
+            <SearchSnippet snippet={snippet} />
+          ) : compact ? null : (
+            <p className="truncate text-[14px] leading-5 text-fg-muted">
+              {article.summary || (video ? "Video, no summary yet" : "No summary yet")}
+            </p>
+          )}
+          {/* Narrow screens drop the columns, so the facts move here. */}
+          <p className="truncate text-[13px] leading-5 text-fg-subtle lg:hidden">
+            {status.label}, {article.category?.name ?? "no category"}, {shortDate(article.updatedAt)}
+          </p>
+        </div>
+      </div>
+
+      <div className="hidden min-w-0 text-[14px] leading-5 lg:block">
+        {article.category ? (
+          <Link href={`/categories/${article.category.slug}`} className="block truncate text-fg hover:underline">
+            {article.category.name}
+          </Link>
+        ) : editHref ? (
+          <Link href={editHref} className="block font-medium text-accent hover:underline">
+            Add category
+          </Link>
+        ) : (
+          <span className="block text-fg-muted">No category</span>
+        )}
+        {compact ? null : (
+          <p className="truncate text-[13px] text-fg-subtle">
+            {article.author.name}, {shortDate(article.updatedAt)}
+          </p>
+        )}
+      </div>
+
+      <span className={cn("hidden items-center gap-2 text-[14px] font-medium lg:inline-flex", status.text)}>
+        <span aria-hidden className={cn("size-2 shrink-0 rounded-full border-2", status.dot)} />
+        {status.label}
+      </span>
+      <span className="hidden text-[13px] text-fg-subtle tabular-nums lg:block">
+        {article.views === 0 ? "No views" : article.views === 1 ? "1 view" : `${article.views.toLocaleString("en-US")} views`}
+      </span>
+      {editHref || canDelete ? (
+        <ArticleMoreMenu
+          articleId={article.id}
+          title={article.title}
+          label={`Actions for ${article.title}`}
+          editHref={editHref}
+          canDelete={canDelete}
+          quiet
+        />
+      ) : (
+        <span />
+      )}
+    </li>
+  );
+}
+
+function TopicButton({
+  active,
+  name,
+  count,
+  art,
+  onClick,
+}: {
+  active: boolean;
+  name: string;
+  count: number;
+  art?: React.ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "flex h-16 shrink-0 items-center gap-3 rounded-md border pr-5 text-left transition-colors",
+        art ? "pl-2" : "pl-5",
+        active ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong",
+      )}
+    >
+      {art ? <span className="h-12 w-16 overflow-hidden rounded-sm">{art}</span> : null}
+      <span>
+        <span className="block text-[14px] leading-5 font-semibold text-fg">{name}</span>
+        <span className="block text-[13px] leading-5 text-fg-muted tabular-nums">
+          {count === 1 ? "1 article" : `${count} articles`}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function StatusTab({
+  active,
+  label,
+  count,
+  onClick,
+}: {
+  active: boolean;
+  label: string;
+  count: number;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "h-9 border-b-2 text-[14px] font-medium tabular-nums transition-colors",
+        active ? "border-accent text-fg" : "border-transparent text-fg-muted hover:text-fg",
+      )}
+    >
+      {label} {count}
+    </button>
+  );
+}
+
+function Picker({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger className="inline-flex h-9 items-center gap-2 rounded-sm border border-border-strong bg-surface px-3 text-[14px] font-medium text-fg transition-colors hover:bg-surface-muted">
+        <span className="sr-only">{label}: </span>
+        {options.find((option) => option.value === value)?.label}
+        <ChevronDown size={14} className="text-fg-subtle" aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-[180px]">
+        <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(String(next))}>
+          {options.map((option) => (
+            <DropdownMenuRadioItem key={option.value} value={option.value} closeOnClick>
+              {option.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function shortDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }

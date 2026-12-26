@@ -1,208 +1,211 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FileText, Loader2 } from "lucide-react";
+import { Check, Copy, Pencil } from "lucide-react";
+import { formatDuration } from "@/lib/kb/home";
+import { groupCues, parseVtt, type Cue } from "@/lib/video/vtt";
+import type { Chapter } from "@/lib/videos/chapters";
+import { cn } from "@/lib/utils";
+import { ChaptersEditor } from "./video-chapters";
 
-type Cue = { start: number; end: number; text: string };
+type State = "loading" | "ready" | "empty" | "error";
+
+const MESSAGE: Record<Exclude<State, "ready">, string> = {
+  loading: "Loading transcript…",
+  empty: "No transcript was generated. The audio may be silent, or the transcriber was unavailable.",
+  error: "The transcript could not be loaded. Reload the page to try again.",
+};
 
 /**
- * Transcript panel. Fetches the VTT served through the segment proxy, parses it
- * into cues, and renders a timestamped, click-to-seek list. Highlights the cue
- * that matches the player's current time.
+ * Transcript beside the player, split by chapter. Highlights the line being
+ * spoken, and a click on a line or chapter jumps to it.
  *
- * Finds the player via `[data-tb-video="{videoId}"]` — avoids ref prop-drilling
- * through the server-rendered article view.
+ * Finds the player via `[data-tb-video="{videoId}"]`, which avoids passing a
+ * ref through the server-rendered article view.
  */
-export function VideoTranscript({ videoId }: { videoId: string }) {
-  const [state, setState] = useState<"loading" | "ready" | "empty" | "error">("loading");
+export function VideoTranscript({
+  videoId,
+  hasCaptions,
+  chapters,
+  canEditChapters,
+}: {
+  videoId: string;
+  hasCaptions: boolean;
+  chapters: Chapter[];
+  canEditChapters: boolean;
+}) {
+  const [state, setState] = useState<State>(hasCaptions ? "loading" : "empty");
   const [cues, setCues] = useState<Cue[]>([]);
-  const [activeIndex, setActiveIndex] = useState<number>(-1);
+  const [activeStart, setActiveStart] = useState<number | null>(null);
+  const [query, setQuery] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [editing, setEditing] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
-  const url = `/api/videos/${videoId}/segment/transcript/en.vtt`;
-
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const response = await fetch(url, { cache: "no-store" });
+    if (!hasCaptions) return;
+    const controller = new AbortController();
+    fetch(`/api/videos/${videoId}/segment/transcript/en.vtt`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
         if (!response.ok) {
           setState(response.status === 404 ? "empty" : "error");
           return;
         }
-        const text = await response.text();
-        if (cancelled) return;
-        const parsed = parseVtt(text);
+        const parsed = parseVtt(await response.text());
         setCues(parsed);
         setState(parsed.length === 0 ? "empty" : "ready");
-      } catch {
-        if (!cancelled) setState("error");
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [url]);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setState("error");
+      });
+    return () => controller.abort();
+  }, [hasCaptions, videoId]);
 
-  const findVideo = useCallback((): HTMLVideoElement | null => {
-    if (typeof document === "undefined") return null;
-    return document.querySelector<HTMLVideoElement>(`video[data-tb-video="${videoId}"]`);
-  }, [videoId]);
+  const findVideo = useCallback(
+    () => document.querySelector<HTMLVideoElement>(`video[data-tb-video="${videoId}"]`),
+    [videoId],
+  );
 
   useEffect(() => {
-    if (state !== "ready") return;
     const video = findVideo();
-    if (!video) return;
+    if (state !== "ready" || !video) return;
     const onTime = () => {
-      const t = video.currentTime;
-      const idx = cues.findIndex((cue) => t >= cue.start && t < cue.end);
-      setActiveIndex(idx);
+      const time = video.currentTime;
+      setActiveStart(cues.find((cue) => time >= cue.start && time < cue.end)?.start ?? null);
     };
     video.addEventListener("timeupdate", onTime);
-    onTime();
     return () => video.removeEventListener("timeupdate", onTime);
   }, [cues, state, findVideo]);
 
-  // Keep the active cue in view (centered-ish).
+  // Follow along, but scroll only this panel and never while someone is searching.
   useEffect(() => {
-    if (activeIndex < 0) return;
     const container = scrollRef.current;
-    if (!container) return;
-    const el = container.querySelector<HTMLButtonElement>(`[data-cue="${activeIndex}"]`);
-    if (!el) return;
-    const top = el.offsetTop - container.clientHeight / 2 + el.clientHeight / 2;
-    container.scrollTo({ top, behavior: "smooth" });
-  }, [activeIndex]);
+    if (activeStart === null || query || !container) return;
+    const line = container.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!line) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    container.scrollTo({
+      top: line.offsetTop - container.clientHeight / 2 + line.clientHeight / 2,
+      behavior: reduced ? "auto" : "smooth",
+    });
+  }, [activeStart, query]);
 
-  const seek = useCallback(
-    (seconds: number) => {
-      const video = findVideo();
-      if (!video) return;
-      video.currentTime = seconds;
-      if (video.paused) void video.play().catch(() => {});
-    },
-    [findVideo],
-  );
+  function seek(seconds: number) {
+    const video = findVideo();
+    if (!video) return;
+    video.currentTime = seconds;
+    if (video.paused) void video.play().catch(() => {});
+  }
 
-  const header = useMemo(
-    () => (
-      <div className="flex items-center justify-between">
-        <h2 className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-fg-muted">
-          <FileText size={14} aria-hidden /> Transcript
-        </h2>
-        {state === "ready" ? (
-          <span className="text-[11px] text-fg-subtle">{cues.length} cues</span>
-        ) : null}
-      </div>
-    ),
-    [cues.length, state],
-  );
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(cues.map((cue) => cue.text).join("\n"));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* clipboard unavailable */
+    }
+  }
+
+  const groups = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    const grouped = groupCues(cues, chapters);
+    if (!needle) return grouped;
+    return grouped
+      .map((group) => ({ ...group, cues: group.cues.filter((cue) => cue.text.toLowerCase().includes(needle)) }))
+      .filter((group) => group.cues.length > 0);
+  }, [chapters, cues, query]);
 
   return (
-    <section className="rounded-xl border border-border bg-surface p-5">
-      {header}
-      {state === "loading" ? (
-        <div className="mt-4 flex items-center gap-2 text-[12px] text-fg-muted">
-          <Loader2 size={14} aria-hidden className="animate-spin" /> Loading transcript…
-        </div>
-      ) : null}
-      {state === "empty" ? (
-        <p className="mt-2 text-[13px] text-fg-muted">
-          No transcript is available for this video yet.
-        </p>
-      ) : null}
-      {state === "error" ? (
-        <p className="mt-2 text-[13px] text-fg-muted">The transcript could not be loaded.</p>
-      ) : null}
-      {state === "ready" ? (
-        <div
-          ref={scrollRef}
-          className="mt-3 max-h-[360px] overflow-y-auto rounded-lg border border-border/60"
-        >
-          <ul className="divide-y divide-border/60 text-[13px]">
-            {cues.map((cue, i) => (
-              <li key={i}>
-                <button
-                  type="button"
-                  data-cue={i}
-                  onClick={() => seek(cue.start)}
-                  className={`flex w-full gap-3 px-3 py-2 text-left transition-colors hover:bg-canvas ${
-                    i === activeIndex ? "bg-accent/5" : ""
-                  }`}
-                >
-                  <span className="shrink-0 font-mono text-[11px] text-fg-subtle tabular-nums">
-                    {formatTimestamp(cue.start)}
-                  </span>
-                  <span
-                    className={`text-fg ${
-                      i === activeIndex ? "font-medium" : ""
-                    }`}
+    <section
+      aria-label="Transcript"
+      className="relative flex h-80 min-h-0 flex-col border-t border-border min-[1360px]:h-auto min-[1360px]:border-t-0 min-[1360px]:border-l"
+    >
+      <div className="flex flex-col min-[1360px]:absolute min-[1360px]:inset-0 max-[1359px]:h-full">
+        <header className="flex min-h-14 items-center gap-4 px-5">
+          <h2 className="flex-1 text-[16px] leading-6 font-semibold text-fg">Transcript</h2>
+          {canEditChapters ? (
+            <PanelButton onClick={() => setEditing(true)}>
+              <Pencil size={14} aria-hidden /> Chapters
+            </PanelButton>
+          ) : null}
+          {state === "ready" ? (
+            <PanelButton onClick={() => void copy()}>
+              {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+              {copied ? "Copied" : "Copy"}
+            </PanelButton>
+          ) : null}
+        </header>
+        {state === "ready" ? (
+          <div className="px-5 pb-2">
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              aria-label="Find in transcript"
+              placeholder="Find in transcript"
+              className="h-9 w-full rounded-sm border border-border-strong bg-surface px-3 text-[14px] text-fg placeholder:text-fg-subtle"
+            />
+          </div>
+        ) : null}
+
+        <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-y-auto px-2 pb-4">
+          {state !== "ready" ? (
+            <p className="px-3 py-2 text-[14px] leading-5 text-fg-muted">{MESSAGE[state]}</p>
+          ) : groups.length === 0 ? (
+            <p className="px-3 py-2 text-[14px] leading-5 text-fg-muted">Nothing in the transcript matches.</p>
+          ) : null}
+          {groups.map((group) => (
+            <div key={group.chapter?.t ?? "start"}>
+              {group.chapter ? (
+                <h3>
+                  <button
+                    type="button"
+                    onClick={() => seek(group.chapter?.t ?? 0)}
+                    className="w-full rounded-sm px-3 pt-4 pb-1 text-left text-[14px] leading-5 font-semibold text-fg hover:underline"
                   >
-                    {cue.text}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+                    {group.chapter.title}
+                  </button>
+                </h3>
+              ) : null}
+              <ul>
+                {group.cues.map((cue) => {
+                  const active = cue.start === activeStart;
+                  return (
+                    <li key={cue.start}>
+                      <button
+                        type="button"
+                        aria-current={active || undefined}
+                        onClick={() => seek(cue.start)}
+                        className={cn(
+                          "grid w-full grid-cols-[44px_minmax(0,1fr)] gap-2 rounded-sm px-3 py-2 text-left text-[14px] leading-5 transition-colors",
+                          active ? "bg-accent-soft text-fg" : "text-fg-muted hover:bg-surface-muted hover:text-fg",
+                        )}
+                      >
+                        <span className="text-[13px] text-fg-subtle tabular-nums">{formatDuration(Math.floor(cue.start))}</span>
+                        <span>{cue.text}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         </div>
-      ) : null}
+      </div>
+      {editing ? <ChaptersEditor videoId={videoId} initial={chapters} onClose={() => setEditing(false)} /> : null}
     </section>
   );
 }
 
-function formatTimestamp(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
-  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-  return `${m}:${String(s).padStart(2, "0")}`;
-}
-
-/** Minimal WebVTT parser — handles the format our Python writer emits. */
-function parseVtt(text: string): Cue[] {
-  const lines = text.replace(/\r\n?/g, "\n").split("\n");
-  const cues: Cue[] = [];
-  let i = 0;
-  // Skip the WEBVTT header.
-  if (lines[i]?.startsWith("WEBVTT")) {
-    i++;
-    while (i < lines.length && lines[i]?.trim() !== "") i++;
-  }
-  while (i < lines.length) {
-    while (i < lines.length && lines[i]?.trim() === "") i++;
-    if (i >= lines.length) break;
-    // optional cue id line (digits or label without an arrow)
-    if (lines[i] && !lines[i]!.includes("-->")) i++;
-    const timing = lines[i];
-    if (!timing || !timing.includes("-->")) {
-      i++;
-      continue;
-    }
-    i++;
-    const [startStr, endStr] = timing.split("-->").map((s) => s.trim());
-    const start = parseTimestamp(startStr ?? "");
-    const end = parseTimestamp(endStr ?? "");
-    const textLines: string[] = [];
-    while (i < lines.length && lines[i]?.trim() !== "") {
-      textLines.push(lines[i]!);
-      i++;
-    }
-    const cueText = textLines.join(" ").trim();
-    if (cueText) cues.push({ start, end, text: cueText });
-  }
-  return cues;
-}
-
-function parseTimestamp(value: string): number {
-  // "HH:MM:SS.mmm" or "MM:SS.mmm"
-  const parts = value.split(":");
-  if (parts.length === 3) {
-    const [h, m, s] = parts;
-    return Number(h) * 3600 + Number(m) * 60 + Number(s);
-  }
-  if (parts.length === 2) {
-    const [m, s] = parts;
-    return Number(m) * 60 + Number(s);
-  }
-  return Number(value) || 0;
+function PanelButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex min-h-6 items-center gap-1.5 text-[14px] font-medium text-accent hover:underline"
+    >
+      {children}
+    </button>
+  );
 }

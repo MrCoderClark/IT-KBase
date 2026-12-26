@@ -12,7 +12,6 @@ export default function TagsPage() {
         <ArticleListShell
           title="Tags"
           description="Browse articles by topic."
-          showCreate={false}
         >
           <ListFallback />
         </ArticleListShell>

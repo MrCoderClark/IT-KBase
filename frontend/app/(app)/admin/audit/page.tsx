@@ -16,7 +16,7 @@ export default function AuditPage({
   return (
     <Suspense
       fallback={
-        <ArticleListShell title="Audit" description="Loading auth events…" showCreate={false}>
+        <ArticleListShell title="Audit" description="Loading auth events…">
           <div />
         </ArticleListShell>
       }
@@ -34,7 +34,7 @@ async function AuditPanel({
   const session = await getSession();
   if (!session || !can(session.role, "admin.manage")) {
     return (
-      <ArticleListShell title="Audit" description="Only an admin can open this page." showCreate={false}>
+      <ArticleListShell title="Audit" description="Only an admin can open this page.">
         <p className="text-[13px] text-fg-muted">You do not have permission to read the auth audit log.</p>
       </ArticleListShell>
     );
@@ -78,7 +78,6 @@ async function AuditPanel({
     <ArticleListShell
       title="Audit"
       description="Authentication and account events from auth.audit_event."
-      showCreate={false}
     >
       <p className="mb-3 text-[12px] text-fg-muted">
         {total === 0 ? "No events yet." : `Showing ${from}–${to} of ${total}.`}

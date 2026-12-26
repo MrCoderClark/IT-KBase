@@ -1,7 +1,7 @@
-import { canReadArticle } from "@/lib/auth/policy";
 import { mintIngestionAssertion } from "@/lib/auth/assertion";
 import { getSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
+import { articlePassesPageAccess } from "@/lib/queries/page-access";
 
 export const maxDuration = 120;
 
@@ -40,11 +40,11 @@ export async function GET(
       status: true,
       originalKey: true,
       masterPlaylistKey: true,
-      article: { select: { authorId: true, status: true } },
+      article: { select: { id: true, authorId: true, status: true } },
     },
   });
   if (!video) return new Response("Video not found.", { status: 404 });
-  if (!canReadArticle(session.role, session.userId, video.article)) {
+  if (!(await articlePassesPageAccess(session.role, session.userId, video.article))) {
     return new Response("You cannot view this video.", { status: 403 });
   }
   if (video.status !== "ready" || !video.masterPlaylistKey) {

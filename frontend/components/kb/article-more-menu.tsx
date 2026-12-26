@@ -11,17 +11,27 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 
 export function ArticleMoreMenu({
   articleId,
   title,
-  canCreateChild,
+  label = "More actions",
+  editHref,
+  canCreateChild = false,
+  canPrint = false,
   canDelete,
+  quiet = false,
 }: {
   articleId: string;
   title: string;
-  canCreateChild: boolean;
+  label?: string;
+  editHref?: string;
+  canCreateChild?: boolean;
+  canPrint?: boolean;
   canDelete: boolean;
+  /** No border, for list rows. */
+  quiet?: boolean;
 }) {
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
@@ -30,23 +40,29 @@ export function ArticleMoreMenu({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          aria-label="More actions"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-sm border border-border-strong bg-surface text-fg transition-colors hover:bg-surface-muted"
+          aria-label={label}
+          className={cn(
+            "inline-flex h-9 w-9 items-center justify-center rounded-sm transition-colors hover:bg-surface-muted",
+            quiet ? "text-fg-muted hover:text-fg" : "border border-border-strong bg-surface text-fg",
+          )}
         >
           <MoreHorizontal size={16} aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" sideOffset={8} className="min-w-[200px]">
+          {editHref ? <DropdownMenuItem onClick={() => router.push(editHref)}>Edit</DropdownMenuItem> : null}
           {canCreateChild ? (
             <DropdownMenuItem onClick={() => router.push(`/create?parentId=${articleId}`)}>
               Add child page
             </DropdownMenuItem>
           ) : null}
-          <DropdownMenuItem onClick={() => window.setTimeout(() => window.print(), 200)}>
-            Print or save as PDF
-          </DropdownMenuItem>
+          {canPrint ? (
+            <DropdownMenuItem onClick={() => window.setTimeout(() => window.print(), 200)}>
+              Print or save as PDF
+            </DropdownMenuItem>
+          ) : null}
           {canDelete ? (
             <>
-              <DropdownMenuSeparator />
+              {editHref || canCreateChild || canPrint ? <DropdownMenuSeparator /> : null}
               <DropdownMenuItem className="text-danger-fg" onClick={() => setDeleting(true)}>
                 Delete article
               </DropdownMenuItem>

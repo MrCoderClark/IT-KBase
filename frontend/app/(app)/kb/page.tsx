@@ -2,18 +2,18 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { SessionArticleTable } from "@/components/kb/session-article-table";
 import { ArticleListShell } from "@/components/kb/article-list-shell";
-import { can, listableStatuses } from "@/lib/auth/policy";
+import { listableStatuses } from "@/lib/auth/policy";
 import { getSession } from "@/lib/auth/session";
 import { parseArticleFacets } from "@/lib/kb/article-filters";
-import { getAllArticles, getCategoryIndex } from "@/lib/queries/articles";
+import { getAllArticles } from "@/lib/queries/articles";
 
 /**
- * All Articles — compact sortable table with filter dropdowns and search.
+ * All articles: topic tiles, status tabs, and search over one list.
  * Spec: F4 / F7 (Docs/specs/04-features.md)
  *
- * Category, status, and updated-within live in the URL and narrow the
- * Prisma query (and FTS when searching). The Prisma query lives inside
- * Suspense so Next.js Cache Components can stream the table.
+ * Category, status, and updated-within live in the URL and are applied in the
+ * list, so every tile and tab can show its count. The Prisma query lives
+ * inside Suspense so Next.js Cache Components can stream the list.
  */
 export default async function AllArticlesPage({
   searchParams,
@@ -42,26 +42,13 @@ async function ArticleTableLoader({
   const facets = session
     ? parseArticleFacets(params, listableStatuses(session.role))
     : parseArticleFacets(params);
-  const [articles, categoryRows] = session
-    ? await Promise.all([
-        getAllArticles(session.role, session.userId, facets),
-        getCategoryIndex(session.role, session.userId),
-      ])
-    : [[], []];
-  const categories = categoryRows.map((row) => ({
-    name: row.name,
-    slug: row.slug,
-    color: row.color,
-  }));
+  const articles = session ? await getAllArticles(session.role, session.userId) : [];
   return (
     <ArticleListShell
-      title="All Articles"
-      description="Browse and manage knowledge base articles."
-      showCreate={Boolean(session && can(session.role, "article.create"))}
+      title="All articles"
     >
       <SessionArticleTable
         articles={articles}
-        categories={categories}
         facets={facets}
         syncFacetsToUrl
       />

@@ -14,7 +14,7 @@ export default function IntegrationsPage({
   return (
     <Suspense
       fallback={
-        <ArticleListShell title="Integrations" description="Loading integrations…" showCreate={false}>
+        <ArticleListShell title="Integrations" description="Loading integrations…">
           <div />
         </ArticleListShell>
       }
@@ -32,7 +32,7 @@ async function IntegrationsPageInner({
   const session = await getSession();
   if (!session || !can(session.role, "admin.manage")) {
     return (
-      <ArticleListShell title="Integrations" description="Only an admin can open this page." showCreate={false}>
+      <ArticleListShell title="Integrations" description="Only an admin can open this page.">
         <p className="text-[13px] text-fg-muted">You do not have permission to manage integrations.</p>
       </ArticleListShell>
     );
@@ -46,7 +46,6 @@ async function IntegrationsPageInner({
     <ArticleListShell
       title="Integrations"
       description="Add Slack, Teams, Generic webhook, ServiceNow, or Jira from templates. Enabled webhook instances post on publish."
-      showCreate={false}
     >
       <IntegrationsPanel
         rows={rows.map((row) => ({

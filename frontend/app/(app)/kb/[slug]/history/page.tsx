@@ -22,7 +22,7 @@ export default function HistoryPage({
   searchParams: Promise<{ v?: string; compare?: string; notice?: string; from?: string; to?: string; e?: string }>;
 }) {
   return (
-    <Suspense fallback={<ArticleListShell title="History" description="Loading versions…" showCreate={false}><div /></ArticleListShell>}>
+    <Suspense fallback={<ArticleListShell title="History" description="Loading versions…"><div /></ArticleListShell>}>
       <HistoryPanel params={params} searchParams={searchParams} />
     </Suspense>
   );
@@ -87,7 +87,6 @@ async function VersionList({ slug, notice }: { slug: string; notice: string | nu
     <ArticleListShell
       title="History"
       description={`${history.title}. Current version is ${history.currentVersion}.`}
-      showCreate={false}
     >
       {notice ? <p className="mb-4 rounded-lg border border-border bg-surface px-4 py-3 text-[13px] text-fg">{notice}</p> : null}
       <p className="mb-4 text-[13px]">
@@ -211,7 +210,7 @@ async function VersionDiff({
   if (!selected) notFound();
   if (selected.article.version === selected.currentVersion) {
     return (
-      <ArticleListShell title="Compare" description="This is already the current version." showCreate={false}>
+      <ArticleListShell title="Compare" description="This is already the current version.">
         <Link href={`/kb/${slug}/history`} className="text-[13px] font-semibold text-accent hover:underline">
           All versions
         </Link>
