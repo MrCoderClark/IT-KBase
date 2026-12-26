@@ -51,7 +51,9 @@ Without the variable, spans stay local (no export) — same as before.
 2. Restart `TechBase-Backend` (FastAPI) and `TechBase-Web` with the env set; the Inngest `ingest.process` function picks it up on its next run.
 3. Import a Word/PDF once.
 4. Open Grafana → **TechBase — Ingest traces** (or Explore → Tempo → TraceQL).
-5. Confirm linked spans: `ingest.enqueue` / `ingest.run` (web) and `ingest.job` / `ingest.parsing` … (Python), same `trace_id`.
+5. Confirm linked spans: `ingest.enqueue` / `ingestFinalize` (web) and `ingest.job` / `ingest.parsing` … (Python), same `trace_id`. A publish or restore also emits `assistantReindex`; an admin retry emits `ingest.retry` / `video.retry` (spec 24).
+
+For the "a job is stuck" / "dev server is down" / "lost SSE" playbook, see [`Docs/runbooks/inngest.md`](../../Docs/runbooks/inngest.md).
 
 ## Layout
 

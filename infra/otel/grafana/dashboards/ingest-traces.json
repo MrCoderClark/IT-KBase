@@ -16,7 +16,7 @@
           "showLineNumbers": false,
           "showMiniMap": false
         },
-        "content": "## TechBase ingest traces\n\nExport spans with `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318` on FastAPI and the Next ingest worker.\n\nLook for services **`techbase-ingestion`** and **`techbase-web-ingest`**, spans `ingest.enqueue` → `ingest.run` → `ingest.job` → `ingest.{stage}`.\n\nAttribute filter: `tb.job_id`, `tb.outcome`, `tb.stage`.",
+        "content": "## TechBase ingest traces\n\nExport spans with `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318` on FastAPI and the Next web service.\n\nLook for services **`techbase-ingestion`** (Python `ingest.process` steps) and **`techbase-web-ingest`** (TS: `ingest.enqueue`, `ingestFinalize`, `ingest.retry`, `video.retry`, `assistantReindex`).\n\nAttribute filter: `tb.job_id`, `tb.outcome`, `tb.stage`, `tb.article_id`, `tb.actor_user_id`.",
         "mode": "markdown"
       },
       "title": "How to use",
@@ -55,7 +55,7 @@
           "limit": 20
         }
       ],
-      "title": "Recent ingest.enqueue + ingestFinalize traces",
+      "title": "Recent TS-side ingest + reindex traces",
       "type": "table"
     },
     {

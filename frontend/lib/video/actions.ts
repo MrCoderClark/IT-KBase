@@ -38,11 +38,18 @@ export async function retryVideoTranscode(
     data: { status: "queued", errorMessage: null, processingJobId: null },
   });
 
-  await sendVideoProcessEvent({
-    videoId,
-    userId: video.article.authorId,
-    sourceKey: video.originalKey,
-    originalName: video.originalName,
+  const { eventId } = await sendVideoProcessEvent(
+    {
+      videoId,
+      userId: video.article.authorId,
+      sourceKey: video.originalKey,
+      originalName: video.originalName,
+    },
+    { retrySuffix: `retry-${Date.now()}` },
+  );
+  await prisma.video.update({
+    where: { id: videoId },
+    data: { lastInngestEventId: eventId },
   });
   return { ok: true };
 }

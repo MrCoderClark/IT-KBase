@@ -28,6 +28,7 @@ import { appSessionForUserId } from "@/lib/ingestion/worker-session";
 import { recordStage, type IngestTrace } from "@/lib/ingestion/trace";
 import { parsedToDraft, type ParsedDraft } from "@/lib/ingestion/to-draft";
 import { createNotification } from "@/lib/notifications/create";
+import { withIngestSpan } from "@/lib/otel/ingest";
 import { inngest } from "./client";
 
 type CompletedPayload = {
@@ -62,113 +63,121 @@ export const ingestFinalize = inngest.createFunction(
       );
     }
 
-    const session = await step.run("hydrate-session", async () => {
-      const found = await appSessionForUserId(userId);
-      if (!found) {
-        throw new NonRetriableError("Import user is missing or lost identity");
-      }
-      return found;
-    });
+    return await withIngestSpan(
+      "ingestFinalize",
+      { "tb.job_id": jobId, "tb.user_id": userId },
+      async (span) => {
+        const session = await step.run("hydrate-session", async () => {
+          const found = await appSessionForUserId(userId);
+          if (!found) {
+            throw new NonRetriableError("Import user is missing or lost identity");
+          }
+          return found;
+        });
 
-    const persistStartMs = Date.now();
-    const saved = await step.run("save-article", async () => {
-      await publishJobEvent(jobId, {
-        type: "progress",
-        data: {
-          jobId,
-          stage: "done",
-          status: "started",
-          detail: "Saving the draft",
-          progress: 0.98,
-        },
-      });
-      const result = await saveArticleForSession(
-        session,
-        parsedToDraft(parsedDraft),
-        "patch",
-        `Imported from ${data?.sourceFileName ?? "document"}`,
-      );
-      if (!result.ok) {
-        throw new NonRetriableError(result.error);
-      }
-      return { slug: result.slug, articleId: result.articleId };
-    });
+        const persistStartMs = Date.now();
+        const saved = await step.run("save-article", async () => {
+          await publishJobEvent(jobId, {
+            type: "progress",
+            data: {
+              jobId,
+              stage: "done",
+              status: "started",
+              detail: "Saving the draft",
+              progress: 0.98,
+            },
+          });
+          const result = await saveArticleForSession(
+            session,
+            parsedToDraft(parsedDraft),
+            "patch",
+            `Imported from ${data?.sourceFileName ?? "document"}`,
+          );
+          if (!result.ok) {
+            throw new NonRetriableError(result.error);
+          }
+          return { slug: result.slug, articleId: result.articleId };
+        });
 
-    const persistMs = Math.max(0, Date.now() - persistStartMs);
+        const persistMs = Math.max(0, Date.now() - persistStartMs);
 
-    const warnings = data?.warnings ?? data?.trace?.warnings ?? [];
-    const withWarnings =
-      data?.outcome === "succeeded_with_warnings" ||
-      warnings.length > 0 ||
-      Boolean(parsedDraft.lowConfidence) ||
-      Boolean(parsedDraft.lowFidelitySource) ||
-      Boolean(parsedDraft.validationWarnings?.length);
+        const warnings = data?.warnings ?? data?.trace?.warnings ?? [];
+        const withWarnings =
+          data?.outcome === "succeeded_with_warnings" ||
+          warnings.length > 0 ||
+          Boolean(parsedDraft.lowConfidence) ||
+          Boolean(parsedDraft.lowFidelitySource) ||
+          Boolean(parsedDraft.validationWarnings?.length);
 
-    const trace: IngestTrace = (() => {
-      const base = data?.trace ?? { stages: [], totalMs: 0 };
-      const withPersist = recordStage(base, "persisting", persistMs, "Saved draft");
-      if (withWarnings) {
-        return {
-          ...withPersist,
-          outcome: "succeeded_with_warnings",
-          warnings: warnings.length ? warnings : parsedDraft.validationWarnings ?? [],
-        };
-      }
-      return withPersist;
-    })();
+        const trace: IngestTrace = (() => {
+          const base = data?.trace ?? { stages: [], totalMs: 0 };
+          const withPersist = recordStage(base, "persisting", persistMs, "Saved draft");
+          if (withWarnings) {
+            return {
+              ...withPersist,
+              outcome: "succeeded_with_warnings",
+              warnings: warnings.length ? warnings : parsedDraft.validationWarnings ?? [],
+            };
+          }
+          return withPersist;
+        })();
 
-    await step.run("record-trace", async () => {
-      await prisma.ingestionJob.update({
-        where: { id: jobId },
-        data: {
-          status: withWarnings ? "succeeded_with_warnings" : "succeeded",
-          articleId: saved.articleId,
-          finishedAt: new Date(),
-          errorMessage: null,
-          trace: trace as unknown as Prisma.InputJsonValue,
-        },
-      });
-    });
+        await step.run("record-trace", async () => {
+          await prisma.ingestionJob.update({
+            where: { id: jobId },
+            data: {
+              status: withWarnings ? "succeeded_with_warnings" : "succeeded",
+              articleId: saved.articleId,
+              finishedAt: new Date(),
+              errorMessage: null,
+              trace: trace as unknown as Prisma.InputJsonValue,
+            },
+          });
+        });
 
-    await step.run("notify", async () => {
-      await createNotification({
-        userId,
-        kind: "ingestion_complete",
-        title: withWarnings ? "Import finished with warnings" : "Import finished",
-        body: withWarnings
-          ? `“${data?.sourceFileName ?? "Your document"}” is ready as a draft — review the structure before publishing.`
-          : `“${data?.sourceFileName ?? "Your document"}” is ready as a draft.`,
-        href: `/kb/${saved.slug}/edit`,
-        articleId: saved.articleId,
-      });
-    });
+        await step.run("notify", async () => {
+          await createNotification({
+            userId,
+            kind: "ingestion_complete",
+            title: withWarnings ? "Import finished with warnings" : "Import finished",
+            body: withWarnings
+              ? `“${data?.sourceFileName ?? "Your document"}” is ready as a draft — review the structure before publishing.`
+              : `“${data?.sourceFileName ?? "Your document"}” is ready as a draft.`,
+            href: `/kb/${saved.slug}/edit`,
+            articleId: saved.articleId,
+          });
+        });
 
-    await step.run("final-sse", async () => {
-      await publishJobEvent(jobId, {
-        type: "progress",
-        data: {
-          jobId,
-          stage: "done",
-          status: "succeeded",
-          detail: withWarnings ? "Draft ready with warnings" : "Draft ready",
-          progress: 1,
-          durationMs: persistMs,
-        },
-      });
-      await publishJobEvent(jobId, {
-        type: "done",
-        data: {
-          jobId,
-          articleId: saved.articleId,
-          slug: saved.slug,
-          trace,
-          outcome: withWarnings ? "succeeded_with_warnings" : "succeeded",
-          warnings: withWarnings ? trace.warnings ?? [] : [],
-        },
-      });
-    });
+        await step.run("final-sse", async () => {
+          await publishJobEvent(jobId, {
+            type: "progress",
+            data: {
+              jobId,
+              stage: "done",
+              status: "succeeded",
+              detail: withWarnings ? "Draft ready with warnings" : "Draft ready",
+              progress: 1,
+              durationMs: persistMs,
+            },
+          });
+          await publishJobEvent(jobId, {
+            type: "done",
+            data: {
+              jobId,
+              articleId: saved.articleId,
+              slug: saved.slug,
+              trace,
+              outcome: withWarnings ? "succeeded_with_warnings" : "succeeded",
+              warnings: withWarnings ? trace.warnings ?? [] : [],
+            },
+          });
+        });
 
-    return { jobId, articleId: saved.articleId, outcome: trace.outcome ?? "succeeded" };
+        const outcome = trace.outcome ?? "succeeded";
+        span.setAttribute("tb.outcome", outcome);
+        return { jobId, articleId: saved.articleId, outcome };
+      },
+    );
   },
 );
 

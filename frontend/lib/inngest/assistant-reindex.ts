@@ -12,6 +12,7 @@
  */
 
 import { reindexArticle } from "@/lib/assistant/indexer";
+import { withIngestSpan } from "@/lib/otel/ingest";
 import { inngest } from "./client";
 
 export const REINDEX_EVENT_NAME = "assistant/article.reindex.requested";
@@ -52,9 +53,20 @@ export const assistantReindex = inngest.createFunction(
       return { skipped: true, reason: "missing articleId" };
     }
 
-    const result = await step.run("reindex", () =>
-      reindexArticle(articleId, data?.actorUserId),
+    return await withIngestSpan(
+      "assistantReindex",
+      {
+        "tb.article_id": articleId,
+        "tb.actor_user_id": data?.actorUserId ?? "",
+      },
+      async (span) => {
+        const result = await step.run("reindex", () =>
+          reindexArticle(articleId, data?.actorUserId),
+        );
+        span.setAttribute("tb.chunk_count", result.chunks);
+        span.setAttribute("tb.embedded", result.embedded);
+        return result;
+      },
     );
-    return result;
   },
 );
