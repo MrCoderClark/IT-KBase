@@ -37,7 +37,6 @@ export default function InngestAdminPage({
         <ArticleListShell
           title="Inngest jobs"
           description="Loading ingest and video jobs…"
-          showCreate={false}
         >
           <div />
         </ArticleListShell>
@@ -59,7 +58,6 @@ async function InngestAdminPanel({
       <ArticleListShell
         title="Inngest jobs"
         description="Only a reviewer or admin can read this page."
-        showCreate={false}
       >
         <p className="text-[13px] text-fg-muted">
           You do not have permission to open the jobs admin.
@@ -203,7 +201,6 @@ async function InngestAdminPanel({
     <ArticleListShell
       title="Inngest jobs"
       description="Ingest + video jobs from the last window. Retry a failed or stuck row — defaults hide healthy ones."
-      showCreate={false}
       action={
         <Link
           href="/admin/inngest"

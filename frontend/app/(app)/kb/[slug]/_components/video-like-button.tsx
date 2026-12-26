@@ -51,10 +51,10 @@ export function VideoLikeButton({
         aria-pressed={state.liked}
         aria-label={state.liked ? "Unlike" : "Like"}
         title={canLike ? (state.liked ? "Unlike" : "Like") : "Sign in to like videos"}
-        className={`group inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors ${
+        className={`group inline-flex items-center h-9 gap-2 rounded-sm border px-3.5 text-[14px] font-semibold transition-colors ${
           state.liked
             ? "border-accent/40 bg-accent/10 text-accent"
-            : "border-border bg-surface text-fg-muted hover:border-accent/40 hover:text-accent"
+            : "border-border-strong bg-surface text-fg hover:border-accent/40 hover:text-accent"
         } ${!canLike ? "cursor-not-allowed opacity-70" : ""}`}
       >
         <Heart

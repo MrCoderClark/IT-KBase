@@ -48,3 +48,15 @@ export function formatDuration(seconds: number): string {
   const minutes = Math.floor((total % 3600) / 60);
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(total % 60)}` : `${minutes}:${pad(total % 60)}`;
 }
+
+/** Close enough to the end to count as watched; credits rarely get played. */
+export const WATCHED_FRACTION = 0.95;
+
+export function watchedPercent(
+  watch: { positionSeconds: number; completed: boolean },
+  durationSeconds: number | null,
+): number {
+  if (watch.completed) return 100;
+  if (!durationSeconds) return 0;
+  return Math.min(99, Math.round((watch.positionSeconds / durationSeconds) * 100));
+}

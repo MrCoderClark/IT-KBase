@@ -11,7 +11,7 @@ export default function TaxonomyPage() {
   return (
     <Suspense
       fallback={
-        <ArticleListShell title="Taxonomy" description="Loading tags…" showCreate={false}>
+        <ArticleListShell title="Taxonomy" description="Loading tags…">
           <div />
         </ArticleListShell>
       }
@@ -25,7 +25,7 @@ async function TaxonomyPanel() {
   const session = await getSession();
   if (!session || !can(session.role, "admin.manage")) {
     return (
-      <ArticleListShell title="Taxonomy" description="Only an admin can open this page." showCreate={false}>
+      <ArticleListShell title="Taxonomy" description="Only an admin can open this page.">
         <p className="text-[13px] text-fg-muted">You do not have permission to manage taxonomy.</p>
       </ArticleListShell>
     );
@@ -37,7 +37,6 @@ async function TaxonomyPanel() {
     <ArticleListShell
       title="Taxonomy"
       description="Tags that look like duplicates, with the most-used one suggested to keep. Apply a merge from the tag tools — the assistant only suggests."
-      showCreate={false}
     >
       <TaxonomyHygiene suggestions={suggestions} />
       <MiscategorizedReview />

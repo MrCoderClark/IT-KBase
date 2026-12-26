@@ -25,7 +25,6 @@ export default function SettingsPage({
         <ArticleListShell
           title="Settings"
           description="Loading settings…"
-          showCreate={false}
         >
           <div />
         </ArticleListShell>
@@ -47,7 +46,6 @@ async function SettingsPanel({
       <ArticleListShell
         title="Settings"
         description="Only an admin can open this page."
-        showCreate={false}
       >
         <p className="text-[13px] text-fg-muted">
           You do not have permission to change settings.
@@ -92,7 +90,6 @@ async function SettingsPanel({
     <ArticleListShell
       title="Settings"
       description="Branding, how long article versions and AI Assistant conversations are kept, and which email domains may sign in later."
-      showCreate={false}
     >
       {message ? (
         <p

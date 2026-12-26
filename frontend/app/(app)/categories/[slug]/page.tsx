@@ -32,7 +32,6 @@ async function CategoryArticles({ params }: { params: Promise<{ slug: string }> 
     <ArticleListShell
       title={result.name}
       description={`${result.articles.length} ${result.articles.length === 1 ? "article" : "articles"} in this category.`}
-      showCreate={false}
     >
       <SessionArticleTable
         articles={result.articles}

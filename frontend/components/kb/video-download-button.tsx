@@ -1,5 +1,5 @@
 /**
- * "Download MP4" CTA for the video right rail. Points at the existing
+ * "Download MP4" link in the video actions row. Points at the existing
  * segment proxy — download.mp4 is a build artifact of the transcode pipeline
  * and the proxy already serves it with a `video/mp4` Content-Type.
  *
@@ -21,10 +21,10 @@ export function VideoDownloadButton({
     <a
       href={`/api/videos/${videoId}/segment/download.mp4`}
       download={suggestedName}
-      className="inline-flex h-9 items-center justify-center gap-2 rounded-sm bg-accent px-3.5 text-[14px] font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover"
+      className="inline-flex h-9 items-center justify-center gap-2 rounded-sm border border-border-strong bg-surface px-3.5 text-[14px] font-semibold text-fg transition-colors hover:bg-surface-muted"
     >
       <Download size={14} aria-hidden />
-      Download MP4
+      Download
     </a>
   );
 }

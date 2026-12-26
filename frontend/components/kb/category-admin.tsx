@@ -160,7 +160,6 @@ export function CategoryAdmin({
     <ArticleListShell
       title="Categories"
       description="Browse articles by the system they belong to."
-      showCreate={false}
       action={
         canManage ? (
           <button

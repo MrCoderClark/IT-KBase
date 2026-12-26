@@ -112,6 +112,9 @@ export interface Article {
   id: string;
   slug: string;
   title: string;
+  /** Set on list rows. */
+  kind?: "article" | "video";
+  durationSeconds?: number | null;
   summary: string | null;
   heroImageUrl: string | null;
   status: ArticleStatus;

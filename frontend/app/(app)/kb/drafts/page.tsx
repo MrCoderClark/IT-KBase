@@ -21,7 +21,6 @@ async function DraftsLoader() {
     <ArticleListShell
       title="My Drafts"
       description="Drafts you have not published yet."
-      showCreate={Boolean(session && can(session.role, "article.create"))}
     >
       <SessionArticleTable
         articles={articles}

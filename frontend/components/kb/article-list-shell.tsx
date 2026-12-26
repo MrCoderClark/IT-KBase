@@ -1,40 +1,23 @@
-import Link from "next/link";
-import { Plus } from "lucide-react";
-
+/** Page heading for lists and admin pages. New lives in the top bar. */
 export function ArticleListShell({
   title,
   description,
-  showCreate = true,
   action,
   children,
 }: {
   title: string;
-  description: string;
-  showCreate?: boolean;
+  description?: string;
   action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <div className="mx-auto w-full max-w-[1200px] px-6 py-5">
-      <div className="mb-4 flex items-end justify-between gap-4">
+    <div className="mx-auto w-full max-w-[1280px] px-4 py-8 md:px-8">
+      <div className="mb-6 flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-[22px] leading-7 font-bold tracking-tight text-fg">{title}</h1>
-          <p className="mt-0.5 text-[13px] text-fg-subtle">{description}</p>
+          <h1 className="text-[28px] leading-9 font-bold tracking-tight text-fg">{title}</h1>
+          {description ? <p className="mt-1 text-[14px] leading-5 text-fg-muted">{description}</p> : null}
         </div>
-        {showCreate || action ? (
-          <div className="flex items-center gap-2">
-            {action}
-            {showCreate ? (
-              <Link
-                href="/create"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover"
-              >
-                <Plus size={15} aria-hidden />
-                New Article
-              </Link>
-            ) : null}
-          </div>
-        ) : null}
+        {action ? <div className="flex items-center gap-2">{action}</div> : null}
       </div>
       {children}
     </div>

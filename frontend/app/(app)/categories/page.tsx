@@ -12,7 +12,6 @@ export default function CategoriesPage() {
         <ArticleListShell
           title="Categories"
           description="Browse articles by the system they belong to."
-          showCreate={false}
         >
           <ListFallback />
         </ArticleListShell>

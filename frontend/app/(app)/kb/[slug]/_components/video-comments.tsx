@@ -1,4 +1,3 @@
-import { MessageSquare } from "lucide-react";
 import { UserAvatar } from "@/components/kb/user-avatar";
 import { getVideoComments, type CommentNode } from "@/lib/videos/engagement-queries";
 import { VideoCommentCompose, VideoCommentReply, VideoCommentDelete } from "./video-comments-client";
@@ -24,13 +23,10 @@ export async function VideoComments({
   return (
     <section
       id="comments"
-      className="rounded-xl border border-border bg-surface p-5"
+      className="min-w-0"
     >
-      <h2 className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wide text-fg-muted">
-        <MessageSquare size={14} aria-hidden /> Comments
-        <span className="font-mono text-[11px] font-normal tabular-nums text-fg-subtle">
-          {commentCount}
-        </span>
+      <h2 className="text-[20px] leading-7 font-semibold text-fg">
+        Comments{commentCount > 0 ? <span className="tabular-nums"> ({commentCount})</span> : null}
       </h2>
 
       {viewerId ? (
@@ -42,7 +38,7 @@ export async function VideoComments({
       )}
 
       {threads.length === 0 ? (
-        <p className="mt-6 text-center text-[13px] text-fg-muted">
+        <p className="mt-4 text-[14px] text-fg-muted">
           No comments yet. Be the first to post.
         </p>
       ) : (

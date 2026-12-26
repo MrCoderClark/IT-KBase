@@ -8,10 +8,6 @@ import { Prisma } from "@prisma/client";
 import { can, type Role } from "@/lib/auth/policy";
 import { resolveAvatarSrc } from "@/lib/avatar/gravatar";
 import { prisma } from "@/lib/db";
-import {
-  type ArticleFacetFilters,
-  updatedWithinCutoff,
-} from "@/lib/kb/article-filters";
 import { relatedSearchText } from "@/lib/kb/related";
 import type {
   Article,
@@ -30,6 +26,8 @@ const articleListSelect = {
   id: true,
   slug: true,
   title: true,
+  kind: true,
+  video: { select: { durationSeconds: true } },
   summary: true,
   heroImageUrl: true,
   status: true,
@@ -89,6 +87,8 @@ function mapListArticle(row: PrismaArticleList): Article {
     id: row.id,
     slug: row.slug,
     title: row.title,
+    kind: row.kind,
+    durationSeconds: row.video?.durationSeconds ?? null,
     summary: row.summary,
     heroImageUrl: row.heroImageUrl,
     status: row.status as ArticleStatus,
@@ -241,24 +241,8 @@ async function listOpenArticles(
 export async function getAllArticles(
   role: Role,
   userId: string,
-  filters?: ArticleFacetFilters | null,
 ): Promise<Article[]> {
-  return listOpenArticles(role, userId, facetWhere(readableWhere(role, userId), filters));
-}
-
-/** AND category / status / updated-within onto a visibility where-clause. */
-function facetWhere(
-  base: Prisma.ArticleWhereInput,
-  filters?: ArticleFacetFilters | null,
-): Prisma.ArticleWhereInput {
-  if (!filters) return base;
-  const parts: Prisma.ArticleWhereInput[] = [base];
-  if (filters.category) parts.push({ category: { slug: filters.category } });
-  if (filters.status) parts.push({ status: filters.status });
-  if (filters.updated) {
-    parts.push({ updatedAt: { gte: updatedWithinCutoff(filters.updated) } });
-  }
-  return parts.length === 1 ? base : { AND: parts };
+  return listOpenArticles(role, userId, readableWhere(role, userId));
 }
 
 /** Drafts owned by the signed-in user. */

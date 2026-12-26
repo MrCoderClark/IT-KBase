@@ -30,7 +30,6 @@ async function TagArticles({ params }: { params: Promise<{ slug: string }> }) {
     <ArticleListShell
       title={result.name}
       description={`${result.articles.length} ${result.articles.length === 1 ? "article" : "articles"} with this tag.`}
-      showCreate={false}
     >
       <SessionArticleTable
         articles={result.articles}

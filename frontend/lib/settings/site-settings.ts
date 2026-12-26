@@ -91,6 +91,18 @@ export function contrastRatio(a: string, b: string): number {
 /** Dark theme's lightest text background: --surface-muted. */
 const DARK_SURFACE = "#111A2E";
 
+/** Mixes a `#RRGGBB` color toward white until it reads as text on dark surfaces. */
+export function readableOnDark(hex: string): string {
+  const n = Number.parseInt(hex.slice(1), 16);
+  let color = hex;
+  for (let mix = 0.05; contrastRatio(color, DARK_SURFACE) < 6 && mix <= 1; mix += 0.05) {
+    color = `#${[(n >> 16) & 255, (n >> 8) & 255, n & 255]
+      .map((channel) => Math.round(channel + (255 - channel) * mix).toString(16).padStart(2, "0"))
+      .join("")}`.toUpperCase();
+  }
+  return color;
+}
+
 export function accentTokens(hex: string): {
   accent: string;
   hover: string;
@@ -107,16 +119,11 @@ export function accentTokens(hex: string): {
   const darken = (channel: number) => Math.max(0, Math.round(channel * 0.88));
   const toHex = (red: number, green: number, blue: number) =>
     `#${[red, green, blue].map((channel) => channel.toString(16).padStart(2, "0")).join("")}`.toUpperCase();
-  let onDark = parsed;
-  for (let mix = 0.05; contrastRatio(onDark, DARK_SURFACE) < 6 && mix <= 1; mix += 0.05) {
-    const lighten = (channel: number) => Math.round(channel + (255 - channel) * mix);
-    onDark = toHex(lighten(r), lighten(g), lighten(b));
-  }
   return {
     accent: parsed,
     hover: toHex(darken(r), darken(g), darken(b)),
     soft: `rgba(${r}, ${g}, ${b}, 0.12)`,
     ring: `rgba(${r}, ${g}, ${b}, 0.45)`,
-    onDark,
+    onDark: readableOnDark(parsed),
   };
 }

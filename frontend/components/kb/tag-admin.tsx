@@ -131,7 +131,6 @@ export function TagAdmin({
     <ArticleListShell
       title="Tags"
       description="Browse articles by topic."
-      showCreate={false}
       action={
         canManage ? (
           <button

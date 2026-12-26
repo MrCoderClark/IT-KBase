@@ -14,7 +14,7 @@ import { getCoverageGaps } from "@/lib/queries/coverage";
 
 export default function AnalyticsPage() {
   return (
-    <Suspense fallback={<ArticleListShell title="Analytics" description="Loading votes…" showCreate={false}><div /></ArticleListShell>}>
+    <Suspense fallback={<ArticleListShell title="Analytics" description="Loading votes…"><div /></ArticleListShell>}>
       <AnalyticsPanel />
     </Suspense>
   );
@@ -41,7 +41,6 @@ async function AnalyticsPanel() {
     <ArticleListShell
       title="Analytics"
       description="Article counts, recent unique opens, and votes. A 30-day trend is also on each article."
-      showCreate={false}
     >
       <AnalyticsDashboardView dashboard={dashboard} />
       <StalenessTriage articles={stale} />
