@@ -2,7 +2,7 @@
 
 > Living document. Update on every meaningful change. Keep entries terse — one line each. Link to specs/PRs rather than restating them.
 
-Last updated: 2026-12-26 (main; pilot track dropped)
+Last updated: 2026-12-26 (feat/ux-refresh: new Home and article page)
 
 Build order for what is left: [Docs/suggested-order.md](Docs/suggested-order.md). Check an item there when it ships, and move the matching line in this file.
 
@@ -60,11 +60,10 @@ Legend: `✅ done` · `🟡 in-progress` · `⬜ todo` · `⛔ blocked` · `🧪
 - ✅ Design tokens wired to Tailwind v4 (`@theme inline` in `globals.css`)
 - ✅ Dark sidebar + light canvas layout (per mock)
 - ✅ Brand mark (isometric cobalt polyhedron) + wordmark
-- ✅ Primary nav (Home, Knowledge Base w/ children, Create, Categories, Tags, AI Assistant, Import, Analytics)
-- ✅ Admin sub-nav (Users, Settings, Integrations)
+- ✅ Primary nav (Home, Knowledge Base w/ lists, Categories, Tags and page tree, Snippets, Courses, AI Assistant), then Manage (Analytics, collapsible Admin). Create is the top-bar New button; Import is the sidebar card.
 - ✅ Upload CTA card (bottom of sidebar) with gradient treatment. Hidden, with AI Assistant and Import, unless the role can create an article. Analytics stays reviewer and admin.
 - ✅ Article lists, search, the page tree, and a direct link follow the role. A reader sees published articles. An admin also sees archived articles.
-- ✅ Home brief: published count, your drafts (links to `/kb/drafts`), in-review count, and the five newest articles
+- ✅ Home: featured article (most opened this week, else newest, else your draft), Ask TechBase, topics with artwork, five newest articles, and videos with watch progress. Mock: `Docs/mocks/techbase-v2-home.png`.
 - ✅ Top bar: layout + bell + theme toggle; search opens the command palette. Avatar menu with Profile / shortcuts / security / sign out + Gravatar. Checked 2026-10-28.
 - ✅ Light / dark theme toggle (persists in `localStorage`, no FOUC via pre-paint script)
 - ✅ Command palette (`cmdk`): `Ctrl+K` and the top-bar search find articles by title, category, and tag, and jump to Home, Knowledge Base, Create, Categories, and Tags
@@ -74,15 +73,15 @@ Legend: `✅ done` · `🟡 in-progress` · `⬜ todo` · `⛔ blocked` · `🧪
 
 ### Article detail view
 - ✅ Breadcrumbs (`Knowledge Base > Articles`)
-- ✅ Title block (category chip, h1 title, summary, metadata row with dot separators)
-- ✅ Hero image slot (right-aligned, 16/10 aspect ratio, gradient placeholder)
-- ✅ Edit and Share (copies the article link). Overflow stays a stub
+- ✅ Topic cover (category, h1 title, summary, metadata row) with Ask, Share, Edit, and an overflow menu (add child, print or save as PDF, delete)
+- ✅ Steps as a checklist with saved progress; "It didn't work" sends the step to the assistant
+- ✅ Markdown lists and code left in imported prose render as lists and code
 - ✅ An admin can delete an article from the list or the article page. Delete asks for confirmation, then removes the article and its versions. Child pages stay.
-- ✅ In-article table of contents (sticky left rail, 210px, IntersectionObserver active tracking)
+- ✅ In-article table of contents (top of the right rail, IntersectionObserver active tracking)
 - ✅ Section renderers: Overview, Prerequisites (checklist), Steps (numbered badges), Verification, Troubleshooting, Related
 - ✅ Callout component (Info, Important, Warning, Success) — 4 variants, left-border tinted panels
 - ✅ Code block with copy affordance (dark `#0B1220`, monospace, language label)
-- ✅ Right rail: Article Details, Related Articles (same category, then other published articles), Quick Actions, Was-this-helpful (sticky, 300px)
+- ✅ Right rail: Details, view trend, Related (same category, then other published articles), Was-this-helpful (300px)
 - ✅ Article types (`lib/types/article.ts`) and seed data (`lib/seed/articles.ts`)
 - ✅ Minimal All Articles page (`/kb`) linking to seed article
 - ✅ Keyboard shortcuts: `e` edits, `g a` / `g h` / `g i`, `?` lists them. Ignored while typing or a dialog is open

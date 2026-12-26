@@ -31,12 +31,13 @@ export function AppFrame({
   return (
     <PaletteProvider role={session.role}>
       <div
-        className="relative flex min-h-screen bg-canvas text-fg"
+        className="app-accent relative flex min-h-screen bg-canvas text-fg"
         style={{
           ["--accent" as string]: accent.accent,
           ["--accent-hover" as string]: accent.hover,
           ["--accent-soft" as string]: accent.soft,
           ["--accent-ring" as string]: accent.ring,
+          ["--accent-on-dark" as string]: accent.onDark,
         }}
       >
         <SkipLink />
@@ -53,6 +54,7 @@ export function AppFrame({
                 avatarSrc={resolveAvatarSrc(session.email, session.avatarUrl, 64)}
                 notifications={[]}
                 unreadCount={0}
+                canCreate={can(session.role, "article.create")}
               />
             }
           >
@@ -86,6 +88,7 @@ async function TopbarWithNotifications({ session }: { session: AppSession }) {
       avatarSrc={resolveAvatarSrc(session.email, session.avatarUrl, 64)}
       notifications={notifications}
       unreadCount={unreadCount}
+      canCreate={can(session.role, "article.create")}
     />
   );
 }

@@ -1,13 +1,4 @@
 import Link from "next/link";
-import {
-  ChevronRight,
-  Copy,
-  Download,
-  FileText,
-  MoreVertical,
-  Pencil,
-  Printer,
-} from "lucide-react";
 import { ArticleFeedback } from "@/components/kb/article-feedback";
 import { PageAccessControl } from "@/components/kb/page-access-control";
 import { ViewTrendCard } from "@/components/kb/view-trend-card";
@@ -16,6 +7,9 @@ import type { EffectivePageAccess } from "@/lib/kb/page-access";
 import type { AccessRoleFloor, Article, ArticleAccessMode } from "@/lib/types/article";
 import { TagChip } from "@/components/kb/tag-chip";
 import { CategoryChip } from "@/components/kb/category-chip";
+import { ArticleToc } from "@/components/kb/article-toc";
+import { TopicArt } from "@/components/kb/topic-art";
+import { topicFor } from "@/lib/kb/topic";
 
 export type PageAccessProps = {
   canManage: boolean;
@@ -25,15 +19,13 @@ export type PageAccessProps = {
 };
 
 /**
- * Right-rail meta column (320px sticky).
+ * Right-rail meta column (320px, stacks under the article on small screens).
  *
- * Cards: Article Details, Related Articles, Quick Actions, Was this helpful?
- * Matches the right side of the north-star mock.
+ * On this page, Details, view trend, Related, Was this helpful?
  */
 export function ArticleRightRail({
   article,
   related,
-  canEdit = false,
   historyHref,
   feedbackNotice = null,
   trend = null,
@@ -41,20 +33,19 @@ export function ArticleRightRail({
 }: {
   article: Article;
   related: { title: string; slug: string }[];
-  canEdit?: boolean;
   historyHref?: string;
   feedbackNotice?: string | null;
   trend?: TrendPoint[] | null;
   pageAccess?: PageAccessProps | null;
 }) {
   return (
-    <aside className="sticky top-24 flex w-[300px] shrink-0 self-start flex-col gap-5">
+    <aside className="flex w-full shrink-0 flex-col gap-6 wide:w-[300px] print:hidden">
+      <ArticleToc sections={article.sections} className="static hidden w-full wide:block" />
       <ArticleDetailsCard article={article} historyHref={historyHref} pageAccess={pageAccess} />
       {trend ? (
         <ViewTrendCard points={trend} helpful={article.helpful} notHelpful={article.notHelpful} />
       ) : null}
       <RelatedArticlesCard article={article} related={related} />
-      <QuickActionsCard slug={article.slug} canEdit={canEdit} />
       <ArticleFeedback
         articleId={article.id}
         slug={article.slug}
@@ -94,38 +85,28 @@ function ArticleDetailsCard({
 
   return (
     <div className="rounded-xl border border-border bg-surface p-5 shadow-sm">
-      <div className="flex items-center justify-between">
-        <h3 className="text-[16px] leading-6 font-semibold text-fg">
-          Article Details
-        </h3>
-        <button
-          type="button"
-          aria-label="More options"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-sm text-fg-subtle transition-colors hover:bg-surface-muted hover:text-fg"
-        >
-          <MoreVertical size={16} aria-hidden />
-        </button>
-      </div>
+      <h2 className="text-[16px] leading-6 font-semibold text-fg">Details</h2>
 
       <dl className="mt-4 flex flex-col gap-3.5 text-[13px] leading-5">
         <DetailRow label="Article ID">
-          <span className="font-mono text-[12px] tabular-nums text-fg">
-            {article.id}
-          </span>
+          <span className="font-mono text-[12px] tabular-nums break-all text-fg">{article.id}</span>
         </DetailRow>
 
         <DetailRow label="Category">
-          {article.category && (
+          {article.category ? (
             <CategoryChip
               name={article.category.name}
               slug={article.category.slug}
               color={article.category.color}
             />
+          ) : (
+            <span className="text-fg-subtle">None</span>
           )}
         </DetailRow>
 
         <DetailRow label="Tags">
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap justify-end gap-1.5">
+            {article.tags.length === 0 ? <span className="text-fg-subtle">None</span> : null}
             {article.tags.map((tag) => (
               <TagChip key={tag.slug} name={tag.name} slug={tag.slug} />
             ))}
@@ -206,14 +187,12 @@ function RelatedArticlesCard({
   return (
     <div className="rounded-xl border border-border bg-surface p-5 shadow-sm">
       <div className="flex items-center justify-between">
-        <h3 className="text-[16px] leading-6 font-semibold text-fg">
-          Related Articles
-        </h3>
+        <h2 className="text-[16px] leading-6 font-semibold text-fg">Related</h2>
         <Link
           href={viewAllHref}
           className="text-[13px] font-medium text-accent transition-colors hover:text-accent-hover hover:underline"
         >
-          View All
+          View all
         </Link>
       </div>
 
@@ -227,13 +206,11 @@ function RelatedArticlesCard({
             <li key={item.slug}>
               <Link
                 href={`/kb/${item.slug}`}
-                className="flex items-start gap-2.5 rounded-sm px-1 py-2 text-[13px] leading-5 text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
+                className="flex items-center gap-3 rounded-sm px-1 py-2 text-[13px] leading-5 font-medium text-fg transition-colors hover:bg-surface-muted"
               >
-                <FileText
-                  size={16}
-                  className="mt-0.5 shrink-0 text-fg-subtle"
-                  aria-hidden
-                />
+                <span className="h-9 w-12 shrink-0 overflow-hidden rounded-xs">
+                  <TopicArt topic={topicFor(null, item.title)} />
+                </span>
                 <span>{item.title}</span>
               </Link>
             </li>
@@ -243,52 +220,3 @@ function RelatedArticlesCard({
     </div>
   );
 }
-
-/* ──────────────────────────────────────────────────────────────────────── */
-
-function QuickActionsCard({ slug, canEdit }: { slug: string; canEdit: boolean }) {
-  const actions = [
-    { label: "Download as PDF", icon: Download },
-    { label: "Copy Link", icon: Copy },
-    { label: "Print Article", icon: Printer },
-  ] as const;
-
-  return (
-    <div className="rounded-xl border border-border bg-surface p-5 shadow-sm">
-      <h3 className="text-[16px] leading-6 font-semibold text-fg">
-        Quick Actions
-      </h3>
-      <ul className="mt-3 flex flex-col gap-0.5">
-        {canEdit ? (
-          <li>
-            <Link
-              href={`/kb/${slug}/edit`}
-              className="flex w-full items-center gap-3 rounded-sm px-1 py-2 text-[13px] leading-5 font-medium text-fg transition-colors hover:bg-surface-muted"
-            >
-              <Pencil size={16} className="shrink-0 text-accent" aria-hidden />
-              <span className="flex-1 text-left">Edit article</span>
-              <ChevronRight size={14} className="shrink-0 text-fg-subtle/60" aria-hidden />
-            </Link>
-          </li>
-        ) : null}
-        {actions.map(({ label, icon: Icon }) => (
-          <li key={label}>
-            <button
-              type="button"
-              className="flex w-full items-center gap-3 rounded-sm px-1 py-2 text-[13px] leading-5 text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
-            >
-              <Icon size={16} className="shrink-0 text-fg-subtle" aria-hidden />
-              <span className="flex-1 text-left">{label}</span>
-              <ChevronRight
-                size={14}
-                className="shrink-0 text-fg-subtle/60"
-                aria-hidden
-              />
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-

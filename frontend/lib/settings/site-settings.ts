@@ -73,7 +73,32 @@ export function parseEmailDomains(raw: string): { ok: true; domains: string[] } 
   return { ok: true, domains };
 }
 
-export function accentTokens(hex: string): { accent: string; hover: string; soft: string; ring: string } {
+function luminance(hex: string): number {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((channel) => {
+    const c = channel / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+}
+
+/** WCAG contrast between two `#RRGGBB` colors. */
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Dark theme's lightest text background: --surface-muted. */
+const DARK_SURFACE = "#111A2E";
+
+export function accentTokens(hex: string): {
+  accent: string;
+  hover: string;
+  soft: string;
+  ring: string;
+  /** The accent mixed toward white until it reads as text on dark surfaces. */
+  onDark: string;
+} {
   const parsed = parseAccent(hex) ?? DEFAULT_ACCENT;
   const n = Number.parseInt(parsed.slice(1), 16);
   const r = (n >> 16) & 255;
@@ -82,10 +107,16 @@ export function accentTokens(hex: string): { accent: string; hover: string; soft
   const darken = (channel: number) => Math.max(0, Math.round(channel * 0.88));
   const toHex = (red: number, green: number, blue: number) =>
     `#${[red, green, blue].map((channel) => channel.toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+  let onDark = parsed;
+  for (let mix = 0.05; contrastRatio(onDark, DARK_SURFACE) < 6 && mix <= 1; mix += 0.05) {
+    const lighten = (channel: number) => Math.round(channel + (255 - channel) * mix);
+    onDark = toHex(lighten(r), lighten(g), lighten(b));
+  }
   return {
     accent: parsed,
     hover: toHex(darken(r), darken(g), darken(b)),
     soft: `rgba(${r}, ${g}, ${b}, 0.12)`,
     ring: `rgba(${r}, ${g}, ${b}, 0.45)`,
+    onDark,
   };
 }

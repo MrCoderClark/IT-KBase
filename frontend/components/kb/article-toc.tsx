@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Section } from "@/lib/types/article";
 import { SectionIcon } from "@/components/kb/section-icon";
 import { cn } from "@/lib/utils";
@@ -11,7 +11,8 @@ import { cn } from "@/lib/utils";
  * Click scrolls to the section with `scroll-margin-top`. Active section
  * is tracked via IntersectionObserver on the section heading elements.
  */
-export function ArticleToc({ sections }: { sections: Section[] }) {
+export function ArticleToc({ sections: all, className }: { sections: Section[]; className?: string }) {
+  const sections = useMemo(() => all.filter((section) => section.blocks.length > 0), [all]);
   const [activeId, setActiveId] = useState<string>(sections[0]?.id ?? "");
 
   useEffect(() => {
@@ -39,7 +40,7 @@ export function ArticleToc({ sections }: { sections: Section[] }) {
   return (
     <nav
       aria-label="Table of contents"
-      className="sticky top-24 w-[210px] shrink-0 self-start"
+      className={cn("sticky top-24 w-[210px] shrink-0 self-start print:hidden", className)}
     >
       <ul className="flex flex-col gap-0.5">
         {sections.map((section) => {
