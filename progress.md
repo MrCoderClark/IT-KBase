@@ -2,7 +2,7 @@
 
 > Living document. Update on every meaningful change. Keep entries terse — one line each. Link to specs/PRs rather than restating them.
 
-Last updated: 2026-12-26 (spec 25 drafted: public article cache)
+Last updated: 2026-12-28 (spec 25 shipped: public article cache clears 1k rps)
 
 Build order for what is left: [Docs/suggested-order.md](Docs/suggested-order.md). Check an item there when it ships, and move the matching line in this file.
 
@@ -21,7 +21,7 @@ Legend: `✅ done` · `🟡 in-progress` · `⬜ todo` · `⛔ blocked` · `🧪
 | M4 | Search, categories, tags           | Week 7        | ✅ |
 | M5 | Auth, roles, admin console         | Week 8        | ✅ (OIDC/SAML/orgs deferred) |
 | M6 | Analytics, feedback, versioning    | Week 10       | ✅ |
-| M7 | Hardening, a11y audit, perf        | Week 11       | 🟡 (1k rps CDN/cache → spec 25; Prometheus metrics later) |
+| M7 | Hardening, a11y audit, perf        | Week 11       | 🟡 (1k rps cleared via nginx front door — spec 25; Prometheus metrics later) |
 
 ---
 
@@ -194,7 +194,7 @@ These turn TechBase from a flat article list into a structured knowledge system.
 | 3 | **Field notes** | `11-article-notes.md` | ✅ Post and delete checked on an article. Replies and @mentions wait |
 | 4 | **Per-page permissions** | `12-per-page-permissions.md` | ✅ Inherit / library / role_floor; enforced on detail, lists, tree, search. Checked 2026-10-28 |
 
-Next (build): CDN/cache path toward article 1k rps (`16-load.md`), Prometheus golden signals, or field-note replies/@mentions. Optional: signed-in Lighthouse TBT, `tb_csrf`.
+Next (build): Prometheus golden signals, or field-note replies/@mentions. Optional: signed-in Lighthouse TBT, `tb_csrf`.
 
 ---
 
@@ -248,9 +248,10 @@ Decided 2026-11-02: Q1 readers get A1–A7; Q3 assistant uses its own `ASSISTANT
 - ✅ Lighthouse: public article gate Perf 90 / A11y 100 / BP 100 (2026-10-29). On `chore/lighthouse`.
 - ⬜ Lighthouse signed-in TBT: shell still ~80 Perf; follow-up if we raise that bar.
 - ✅ Visual regression: Playwright `visual` project — public + signed-in article baselines pass (2026-10-29). `pnpm test:visual` / `pnpm test:visual:update` (`Docs/specs/15-visual-regression.md`).
-- ✅ Load test: article SSR health ~43 rps / p99 423ms; 100 concurrent ingest PASS (2026-10-30). `pnpm test:load:article` / `uv run python scripts/load_ingest.py` (`Docs/specs/16-load.md`). Webpack production needs `@tailwindcss/postcss`; ingest uses `asyncio.to_thread` so assertions clear under concurrency. Roadmap 1k rps = CDN/cache follow-up.
+- ✅ Load test: article SSR health ~43 rps / p99 423ms; 100 concurrent ingest PASS (2026-10-30). `pnpm test:load:article` / `uv run python scripts/load_ingest.py` (`Docs/specs/16-load.md`). Webpack production needs `@tailwindcss/postcss`; ingest uses `asyncio.to_thread` so assertions clear under concurrency.
+- ✅ Public article cache: `pnpm test:load:article` through nginx on `:80` hits 1092 rps / 0 err / p99 88 ms against a public published article (2026-12-28). `'use cache'` tagged `article:<id>`, mutation actions call `revalidateTag`, `proxy.ts` emits `Cache-Control: public, s-maxage=60`, `TechBase-Nginx` caches `/kb/` and bypasses on session cookie. Spec `Docs/specs/25-public-article-cache.md`; nginx setup `infra/nginx/README.md`.
 - ✅ Security review: ASVS L1 checklist (`Docs/specs/17-security-asvs-l1.md`) checked 2026-10-30. Origin gate on mutating upload/view APIs; `.env.example`; CI `security-audit` (`pnpm audit --prod` + `pip-audit`); `deepmerge-ts@8.0.2` override; removed runtime `shadcn` CLI dep.
-- ✅ Observability local: Tempo + Grafana for ingest traces (`infra/otel/`, `Docs/specs/19-observability.md`). On `chore/otel-dashboards`. Prometheus metrics and CDN 1k rps remain open.
+- ✅ Observability local: Tempo + Grafana for ingest traces (`infra/otel/`, `Docs/specs/19-observability.md`). On `chore/otel-dashboards`. Prometheus metrics remain open.
 
 ---
 

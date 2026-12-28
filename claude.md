@@ -85,11 +85,12 @@ If several commits are needed (e.g. a feature + an unrelated docs tidy rolled in
 
 ### 0.5 Production deploy loop (this repo runs as Windows services)
 
-**`localhost:3000` is production.** This repo is installed on the user's own Windows 11 box as a set of Windows services — not a dev environment. A code change is not "shipped" until the right service has been restarted on the new build. Do not propose `pnpm dev` on `:3000`; it collides with the running `TechBase-Web` service and would not reflect the real app anyway.
+**`localhost` is production.** This repo is installed on the user's own Windows 11 box as a set of Windows services — not a dev environment. A code change is not "shipped" until the right service has been restarted on the new build. Do not propose `pnpm dev` on `:3000`; it collides with the running `TechBase-Web` service and would not reflect the real app anyway.
 
 The services:
 
-- `TechBase-Web` — Next.js `pnpm start` on `:3000`
+- `TechBase-Nginx` — nginx front door on `:80`, proxies to `TechBase-Web` and caches anonymous `/kb/[slug]` (spec 25, `infra/nginx/README.md`). The public app URL is `http://localhost`.
+- `TechBase-Web` — Next.js `pnpm start` on `:3000`. Direct `:3000` still works and bypasses the nginx cache.
 - `TechBase-Backend` — FastAPI on `:8080`
 - (Ingest, assistant-index, and video pipelines all run on Inngest after
   spec 23 — no dedicated worker services; the Inngest dev server lives at

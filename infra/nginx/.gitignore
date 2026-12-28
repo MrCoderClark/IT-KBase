@@ -1,0 +1,8 @@
+# The nginx binary and its vendored content are not in git — install locally
+# per README.md. We only track our own nginx.conf and the README.
+*
+!.gitignore
+!README.md
+!conf/
+conf/*
+!conf/nginx.conf

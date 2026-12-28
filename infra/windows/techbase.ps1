@@ -9,6 +9,7 @@
     Services managed (order: dependency-correct startup/shutdown):
       - TechBase-Backend
       - TechBase-Web
+      - TechBase-Nginx   (front door on :80 — spec 25)
     Dependencies (health only - not restarted): postgresql-x64-19, Memurai.
     (The ingest + assistant-index + video pipelines run on Inngest — ADR
     0005, spec 23 — not as dedicated Windows services.)
@@ -36,28 +37,39 @@ param(
 
 # -- config ---------------------------------------------------------------
 
+# Listed in start order (backend first, nginx last). Stop order is derived by
+# Invoke-ServiceAction's sort below so nginx closes the front door first.
 $script:TechBaseServices = @(
     'TechBase-Backend',
-    'TechBase-Web'
+    'TechBase-Web',
+    'TechBase-Nginx'
 )
 $script:DependencyServices = @('postgresql-x64-19','Memurai')
 $script:LogDir     = 'C:\TechBase\logs'
 $script:BackupDir  = 'C:\TechBase\backups'
-$script:WebUrl     = 'http://localhost:3000'
+$script:WebUrl     = 'http://localhost'
 $script:PgBin      = 'C:\Program Files\PostgreSQL\19\bin'
 $script:PgDump     = Join-Path $PgBin 'pg_dump.exe'
 $script:PgAdminExe = 'C:\Program Files\pgAdmin 4\runtime\pgAdmin4.exe'
 
-# Logical name -> log stem on disk (per launcher .bat)
+# Logical name -> { Dir = <folder>; Out = <stdout file>; Err = <stderr file> }.
+# Dir defaults to $script:LogDir when omitted; Out/Err default to
+# "<stem>.out.log" / "<stem>.err.log".
 $script:LogStems = @{
-    'web'     = 'web'
-    'backend' = 'backend'
+    'web'     = @{ }
+    'backend' = @{ }
+    'nginx'   = @{
+        Dir = 'D:\Code\aw\it-kbase\infra\nginx\logs'
+        Out = 'access.log'
+        Err = 'error.log'
+    }
 }
 
 # Short target -> full service name (used by start/stop/restart).
 $script:ServiceAliases = @{
     'web'     = 'TechBase-Web'
     'backend' = 'TechBase-Backend'
+    'nginx'   = 'TechBase-Nginx'
 }
 
 # -- helpers --------------------------------------------------------------
@@ -150,8 +162,16 @@ function Invoke-ServiceAction {
             }
         }
         'Stop' {
-            # Stop workers + web first (reverse dep order), then backend.
-            $ordered = $Names | Sort-Object { if ($_ -eq 'TechBase-Backend') { 1 } else { 0 } }
+            # Reverse of start order: nginx (front door) first, then web, then
+            # backend so in-flight requests finish before their dependency goes.
+            $ordered = $Names | Sort-Object {
+                switch ($_) {
+                    'TechBase-Nginx'   { 0 }
+                    'TechBase-Web'     { 1 }
+                    'TechBase-Backend' { 2 }
+                    default            { 1 }
+                }
+            }
             foreach ($n in $ordered) {
                 Write-Host "Stopping $n ..." -NoNewline
                 try   { Stop-Service -Name $n -Force -ErrorAction Stop; Write-Host ' ok' -ForegroundColor Green }
@@ -170,17 +190,20 @@ function Invoke-ServiceAction {
 
 function Show-LogTail {
     param([string]$Logical)
-    $stem = $script:LogStems[$Logical]
-    if (-not $stem) {
+    if (-not $script:LogStems.ContainsKey($Logical)) {
         $opts = ($script:LogStems.Keys | Sort-Object) -join ', '
         Write-Host "Unknown log target '$Logical'. Options: $opts" -ForegroundColor Red
         return
     }
-    $out = Join-Path $script:LogDir ($stem + '.out.log')
-    $err = Join-Path $script:LogDir ($stem + '.err.log')
+    $cfg = $script:LogStems[$Logical]
+    $dir = if ($cfg.Dir) { $cfg.Dir } else { $script:LogDir }
+    $outName = if ($cfg.Out) { $cfg.Out } else { "$Logical.out.log" }
+    $errName = if ($cfg.Err) { $cfg.Err } else { "$Logical.err.log" }
+    $out = Join-Path $dir $outName
+    $err = Join-Path $dir $errName
 
     Write-Host ''
-    Write-Host "Tailing $stem (Ctrl+C to stop)" -ForegroundColor Cyan
+    Write-Host "Tailing $Logical (Ctrl+C to stop)" -ForegroundColor Cyan
     Write-Host "  out: $out"
     Write-Host "  err: $err"
     Write-Host ''
@@ -314,12 +337,13 @@ function Show-Menu {
         Write-Host '  LOGS' -ForegroundColor White
         Write-Host '   8. Tail Web log'
         Write-Host '   9. Tail Backend log'
+        Write-Host '  10. Tail Nginx log'
         Write-Host ''
         Write-Host '  UTILITIES' -ForegroundColor White
-        Write-Host '  10. Open web app in browser'
-        Write-Host '  11. Launch pgAdmin'
-        Write-Host '  12. Backup database now'
-        Write-Host '  13. Show disk usage'
+        Write-Host '  11. Open web app in browser'
+        Write-Host '  12. Launch pgAdmin'
+        Write-Host '  13. Backup database now'
+        Write-Host '  14. Show disk usage'
         Write-Host ''
         Write-Host '   0. Quit'
         Write-Host ''
@@ -335,10 +359,11 @@ function Show-Menu {
             '7' { $s = Pick-Service; if ($s) { Invoke-ServiceAction -Action Restart -Names @($s) } }
             '8'  { Show-LogTail 'web' }
             '9'  { Show-LogTail 'backend' }
-            '10' { Open-WebApp }
-            '11' { Open-PgAdmin }
-            '12' { Invoke-Backup }
-            '13' { Show-DiskUsage }
+            '10' { Show-LogTail 'nginx' }
+            '11' { Open-WebApp }
+            '12' { Open-PgAdmin }
+            '13' { Invoke-Backup }
+            '14' { Show-DiskUsage }
             '0'  { return }
             default { Write-Host 'Unknown choice.' -ForegroundColor Yellow }
         }
@@ -362,16 +387,17 @@ techbase - TechBase Control Panel
   techbase help                       This text
 
 Targets (start / stop / restart / logs):
-  web, backend
+  web, backend, nginx
   (also full service names like TechBase-Web)
 
 Examples:
   techbase stop backend               # just TechBase-Backend
   techbase restart web                # just TechBase-Web
+  techbase restart nginx              # just TechBase-Nginx
   techbase start                      # all TechBase-* services
 
 Service names on disk:
-  TechBase-Backend, TechBase-Web
+  TechBase-Backend, TechBase-Web, TechBase-Nginx
   (Ingest + assistant-index + video pipelines run on Inngest; see spec 23.)
   Dependencies (not managed, just shown): postgresql-x64-19, Memurai
 '@ | Write-Host
