@@ -1,9 +1,13 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { can } from "@/lib/auth/policy";
 import { getSession } from "@/lib/auth/session";
+import {
+  ARTICLE_CACHE_LIFE,
+  articleCacheTag,
+} from "@/lib/cache/article-cache";
 import { prisma } from "@/lib/db";
 
 export async function deleteArticle(articleId: string): Promise<string | void> {
@@ -31,5 +35,6 @@ export async function deleteArticle(articleId: string): Promise<string | void> {
   ]);
 
   revalidatePath("/kb");
+  revalidateTag(articleCacheTag(articleId), ARTICLE_CACHE_LIFE);
   redirect("/kb");
 }

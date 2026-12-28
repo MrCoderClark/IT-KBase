@@ -1,11 +1,15 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import type { Prisma } from "@prisma/client";
 import { scheduleReindex } from "@/lib/assistant/schedule";
 import { can } from "@/lib/auth/policy";
 import { getSession } from "@/lib/auth/session";
+import {
+  ARTICLE_CACHE_LIFE,
+  articleCacheTag,
+} from "@/lib/cache/article-cache";
 import { prisma } from "@/lib/db";
 import { nextArticleVersion } from "@/lib/editor/draft";
 import { restoreRefusal, restoredFromNote } from "@/lib/kb/restore-version";
@@ -105,6 +109,7 @@ export async function restoreArticleVersion(formData: FormData): Promise<void> {
   revalidatePath("/kb");
   revalidatePath(`/kb/${slug}`);
   revalidatePath(back);
+  revalidateTag(articleCacheTag(article.id), ARTICLE_CACHE_LIFE);
   redirect(
     `${back}?notice=restored&from=${encodeURIComponent(selected.version)}&to=${encodeURIComponent(next)}`,
   );

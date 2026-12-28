@@ -1,6 +1,10 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import {
+  ARTICLE_CACHE_LIFE,
+  articleCacheTag,
+} from "@/lib/cache/article-cache";
 import {
   Prisma,
   type ArticleStatus,
@@ -301,6 +305,7 @@ export async function saveArticleForSession(
     revalidatePath("/kb");
     revalidatePath(`/kb/${slug}`);
     revalidatePath(`/kb/${slug}/edit`);
+    revalidateTag(articleCacheTag(articleId), ARTICLE_CACHE_LIFE);
   } catch {
     // Outside a Next request (e.g. ingest worker) cache tags are not available.
   }
@@ -559,6 +564,7 @@ export async function autosaveArticle(input: EditorDraft): Promise<AutosaveResul
   });
 
   revalidatePath(`/kb/${existing.slug}/edit`);
+  revalidateTag(articleCacheTag(existing.id), ARTICLE_CACHE_LIFE);
   return { ok: true, slug: existing.slug, created: false };
 }
 

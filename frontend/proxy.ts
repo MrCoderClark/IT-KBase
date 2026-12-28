@@ -58,7 +58,18 @@ function nextOrGate(request: NextRequest, requestHeaders: Headers): NextResponse
     if (!RESERVED.has(slug) && !hasSession) {
       const url = request.nextUrl.clone();
       url.pathname = `/p/${slug}`;
-      return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
+      const rewrite = NextResponse.rewrite(url, {
+        request: { headers: requestHeaders },
+      });
+      // Anonymous-only path — safe to advertise a shared cache window
+      // so nginx (and any downstream CDN) can serve the HTML without
+      // touching Node. Spec 25 §3.3. Signed-in /kb/[slug] does not reach
+      // here (hasSession branch below).
+      rewrite.headers.set(
+        "Cache-Control",
+        "public, s-maxage=60, stale-while-revalidate=600",
+      );
+      return rewrite;
     }
   }
 
