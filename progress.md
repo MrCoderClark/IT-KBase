@@ -2,7 +2,7 @@
 
 > Living document. Update on every meaningful change. Keep entries terse — one line each. Link to specs/PRs rather than restating them.
 
-Last updated: 2026-12-26 (feat/ux-refresh: new Home and article page)
+Last updated: 2026-12-26 (spec 25 drafted: public article cache)
 
 Build order for what is left: [Docs/suggested-order.md](Docs/suggested-order.md). Check an item there when it ships, and move the matching line in this file.
 
@@ -21,7 +21,7 @@ Legend: `✅ done` · `🟡 in-progress` · `⬜ todo` · `⛔ blocked` · `🧪
 | M4 | Search, categories, tags           | Week 7        | ✅ |
 | M5 | Auth, roles, admin console         | Week 8        | ✅ (OIDC/SAML/orgs deferred) |
 | M6 | Analytics, feedback, versioning    | Week 10       | ✅ |
-| M7 | Hardening, a11y audit, perf        | Week 11       | 🟡 (1k rps CDN/cache; Prometheus metrics later) |
+| M7 | Hardening, a11y audit, perf        | Week 11       | 🟡 (1k rps CDN/cache → spec 25; Prometheus metrics later) |
 
 ---
 

@@ -24,6 +24,11 @@ Numbered specs are the source of truth for product, design, and engineering. Rea
 | 17 | `17-security-asvs-l1.md`   | OWASP ASVS Level 1 checklist + evidence                    |
 | 19 | `19-observability.md`     | OTel traces → local Tempo + Grafana                        |
 | 20 | `20-ai-assistant.md`      | Grounded, cited AI Assistant: capabilities, architecture, phases |
+| 21 | `21-inngest-video-pipeline.md` | Video pipeline on Inngest: step durability, resume-on-crash |
+| 22 | `22-videos.md`            | Video content kind: upload, transcode, player, watch progress |
+| 23 | `23-inngest-ingest-assistant.md` | Ingest + assistant reindex on Inngest (Phase 2)        |
+| 24 | `24-inngest-observability.md` | Admin page for stuck/failed jobs, OTEL spans, runbook   |
+| 25 | `25-public-article-cache.md` | `'use cache'` + tag revalidation for anonymous `/p/[slug]` |
 
 Supporting:
 
